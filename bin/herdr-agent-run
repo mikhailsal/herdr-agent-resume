@@ -10,7 +10,7 @@
 # keeps the process id a report names. The command always runs.
 set -uo pipefail
 
-HR_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+HR_ROOT=$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 start=0
 if [[ "${1:-}" == --start ]]; then

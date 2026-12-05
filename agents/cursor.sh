@@ -24,7 +24,7 @@ agent_cwd() {
 }
 
 agent_argv() {
-	RESUME=(cursor-agent "${HR_FLAGS[@]}" "--resume=$1")
+	RESUME=(cursor-agent ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} "--resume=$1")
 }
 
 # agent_interactive ARGS: the agent's own screen, not a subcommand or --print.

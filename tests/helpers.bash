@@ -10,12 +10,12 @@ reported_argv() {
 	field=${body#argv=}
 	IFS=, read -ra parts <<<"${field}"
 	for arg in "${parts[@]}"; do
-		printf '%s ' "$(printf '%s' "${arg}" | base64 -d)"
+		printf '%s ' "$(printf '%s' "${arg}" | base64 --decode)"
 	done
 }
 
 reported_cwd() {
-	grep -o 'cwd=[^:]*' "${TTY}" | cut -d= -f2- | base64 -d
+	grep -o 'cwd=[^:]*' "${TTY}" | cut -d= -f2- | base64 --decode
 }
 
 # The pid a 7577 report names as the agent process.

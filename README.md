@@ -38,7 +38,8 @@ herdr cannot tell it is an agent from its process name. So the installer adds
 
 ## Install
 
-Needs bash, jq and herdr-core 0.1.23 or later.
+Runs on Linux and macOS (see [macOS](#macos)). Needs bash 3.2 or later (the
+one a Mac comes with will do), jq and herdr-core 0.1.23 or later.
 
 ```sh
 git clone https://github.com/mikhailsal/herdr-agent-resume
@@ -49,8 +50,9 @@ cd herdr-agent-resume
 The installer only touches the agents that are installed, adds each hook once
 (running it again changes nothing), and backs up every file it changes as
 `<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards. The
-shell functions it adds to `~/.bashrc` (for Codex, Cursor and agy, only inside
-herdr terminals) take effect in new terminals, or after `exec bash`.
+shell functions it adds to `~/.bashrc`, and to `~/.zshrc` if you use zsh (for
+Codex, Cursor and agy, only inside herdr terminals), take effect in new
+terminals, or after `exec bash` (`exec zsh`).
 
 Codex asks once to trust new hooks: choose "Trust all and continue".
 Codex runs its hooks only once a session has a prompt, so a fresh or resumed
@@ -92,6 +94,21 @@ CLI 2026.12.04 and Antigravity CLI 1.5.25:
 - **Crashes.** In a separate herdr-core, killed the way herdr-core's own tests
   do it, Claude Code, Codex and Cursor came back twice in a row with no prompt
   in between, and Antigravity came back once.
+
+## macOS
+
+The hooks are written to work on a Mac as it comes: on its bash 3.2, with
+`ps` where Linux has `/proc`, with `shasum` where there is no `sha256sum`, and
+with the shell functions in `~/.zshrc`. CI runs the whole test suite on macOS
+with the system bash and tools, including a test on a real process tree.
+
+But nobody has tried them with herdr on a real Mac yet. If you do, please open
+an issue and say how it went, whether it worked or not. Pull requests are very
+welcome.
+
+One difference is known: macOS has no `/proc`, so the hooks read the agent's
+launch flags from `ps`, which joins the arguments with spaces. A flag value
+that contains a space is kept as separate words.
 
 ## Known limits
 

@@ -5,12 +5,11 @@
 # Each config file is backed up next to itself before it is changed.
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+ROOT=$(cd -P "$(dirname "$0")" && pwd)
 HOOK="${ROOT}/bin/herdr-agent-hook"
 RUN="${ROOT}/bin/herdr-agent-run"
 STAMP=$(date +%Y%m%d-%H%M%S)
 MODE=install
-BASHRC="${HOME}/.bashrc"
 BEGIN="# >>> herdr-agent-resume >>>"
 END="# <<< herdr-agent-resume <<<"
 
@@ -96,31 +95,51 @@ agy_hooks() {
 
 # Shell functions for herdr terminals, one for each installed agent that needs
 # one; main fills this in.
-BASHRC_LINES=()
+RC_LINES=()
 
-# Write the marked block of BASHRC_LINES into ~/.bashrc, or remove it.
-bashrc_block() {
-	local tmp want=0
-	[[ "${MODE}" == install && ${#BASHRC_LINES[@]} -gt 0 ]] && want=1
-	if [[ ! -f "${BASHRC}" ]]; then
+# The shell startup files that get them: .bashrc, and .zshrc for zsh users
+# (zsh is the default shell on macOS).
+rc_files() {
+	echo .bashrc
+	if [[ -f "${HOME}/.zshrc" || "${SHELL:-}" == */zsh ]]; then
+		echo .zshrc
+	fi
+}
+
+# rc_block FILE: write the marked block of RC_LINES into FILE, or remove it.
+rc_block() {
+	local file=$1 tmp want=0
+	[[ "${MODE}" == install && ${#RC_LINES[@]} -gt 0 ]] && want=1
+	if [[ ! -f "${file}" ]]; then
 		((want)) || return 0
-		: >"${BASHRC}"
+		: >"${file}"
 	fi
 	tmp=$(mktemp)
-	awk -v b="${BEGIN}" -v e="${END}" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "${BASHRC}" >"${tmp}"
+	awk -v b="${BEGIN}" -v e="${END}" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "${file}" >"${tmp}"
 	if ((want)); then
 		{
 			# shellcheck disable=SC2016
 			printf '%s\n' "${BEGIN}" '# Only in herdr terminals:' 'if [ -n "${HC_TERMINAL_ID:-}" ]; then'
-			printf '  %s\n' "${BASHRC_LINES[@]}"
+			printf '  %s\n' "${RC_LINES[@]}"
 			printf '%s\n' 'fi' "${END}"
 		} >>"${tmp}"
 	fi
-	if ! cmp -s "${tmp}" "${BASHRC}"; then
-		cp -p "${BASHRC}" "${BASHRC}.bak-herdr-agent-resume-${STAMP}"
-		cat "${tmp}" >"${BASHRC}"
+	if ! cmp -s "${tmp}" "${file}"; then
+		cp -p "${file}" "${file}.bak-herdr-agent-resume-${STAMP}"
+		cat "${tmp}" >"${file}"
 	fi
 	rm -f "${tmp}"
+}
+
+# The file a path finally points to (readlink -f is missing on older macOS).
+real_path() {
+	local path=$1 link
+	while [[ -L "${path}" ]]; do
+		link=$(readlink "${path}")
+		[[ "${link}" == /* ]] || link="$(dirname "${path}")/${link}"
+		path=${link}
+	done
+	echo "${path}"
 }
 
 # Cursor runs no hook after --resume until a prompt, so herdr would not see it
@@ -129,12 +148,12 @@ bashrc_block() {
 cursor_functions() {
 	local name agent_path
 	agent_path=$(command -v agent 2>/dev/null || true)
-	BASHRC_LINES+=('# Cursor runs no hook after --resume until a prompt; show it in herdr at once.')
+	RC_LINES+=('# Cursor runs no hook after --resume until a prompt; show it in herdr at once.')
 	for name in cursor-agent agent; do
-		if [[ "${name}" == agent && "$(readlink -f "${agent_path:-/nonexistent}")" != */cursor-agent* ]]; then
+		if [[ "${name}" == agent && "$(real_path "${agent_path:-/nonexistent}")" != */cursor-agent* ]]; then
 			continue
 		fi
-		BASHRC_LINES+=("${name}() { '${RUN}' --start cursor ${name} \"\$@\"; }")
+		RC_LINES+=("${name}() { '${RUN}' --start cursor ${name} \"\$@\"; }")
 	done
 }
 
@@ -170,7 +189,7 @@ main() {
 		say "Codex: ${MODE} done (~/.codex/hooks.json)"
 		[[ "${MODE}" == uninstall ]] || say "  Codex asks once to trust the new hooks: choose \"Trust all and continue\"."
 		# shellcheck disable=SC2016
-		BASHRC_LINES+=('# Codex runs hooks inside herdr only without its shared background server.'
+		RC_LINES+=('# Codex runs hooks inside herdr only without its shared background server.'
 			'codex() { command codex --no-daemon "$@"; }')
 	fi
 	if [[ -d "${HOME}/.cursor" ]]; then
@@ -182,11 +201,15 @@ main() {
 		agy_hooks "${HOME}/.gemini/config/hooks.json"
 		say "Antigravity CLI: ${MODE} done (~/.gemini/config/hooks.json)"
 		# shellcheck disable=SC2016
-		BASHRC_LINES+=('# agy keeps its login in a file, not the desktop keyring, when it sees SSH.'
+		RC_LINES+=('# agy keeps its login in a file, not the desktop keyring, when it sees SSH.'
 			'agy() { SSH_CONNECTION="${SSH_CONNECTION:-herdr}" command agy "$@"; }')
 	fi
-	bashrc_block
-	say "Shell functions for herdr terminals: ${MODE} done (~/.bashrc)"
+	local rc shown=""
+	while IFS= read -r rc; do
+		rc_block "${HOME}/${rc}"
+		shown+="${shown:+, }~/${rc}"
+	done < <(rc_files)
+	say "Shell functions for herdr terminals: ${MODE} done (${shown})"
 	say "Restart running agents to pick this up."
 }
 

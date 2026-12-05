@@ -4,7 +4,7 @@
 setup() {
 	INSTALL="${BATS_TEST_DIRNAME}/../install.sh"
 	TEST_DIR=$(mktemp -d -t herdr-test.XXXXXX)
-	export HOME="${TEST_DIR}"
+	export HOME="${TEST_DIR}" SHELL=/bin/bash
 	mkdir -p "${HOME}/.claude" "${HOME}/.codex" "${HOME}/.cursor" "${HOME}/.gemini/config"
 	cat >"${HOME}/.claude/settings.json" <<-'EOF'
 		{"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "other-stop"}]}]}}
@@ -133,10 +133,36 @@ count_ours() {
 	printf '#!/bin/sh\n' >"${HOME}/other/agent"
 	chmod +x "${HOME}/cursor-agent/v1/cursor-agent" "${HOME}/other/agent"
 	ln -s "${HOME}/cursor-agent/v1/cursor-agent" "${HOME}/bin/agent"
-	PATH="${HOME}/bin:/usr/bin:/bin" "${INSTALL}" >/dev/null
+	jq_dir=$(dirname "$(command -v jq)")
+	PATH="${HOME}/bin:${jq_dir}:/usr/bin:/bin" "${INSTALL}" >/dev/null
 	grep -q '^  agent()' "${HOME}/.bashrc"
-	PATH="${HOME}/other:/usr/bin:/bin" "${INSTALL}" >/dev/null
+	PATH="${HOME}/other:${jq_dir}:/usr/bin:/bin" "${INSTALL}" >/dev/null
 	run grep -c '^  agent()' "${HOME}/.bashrc"
 	[ "${output}" = 0 ]
 	grep -q '^  cursor-agent()' "${HOME}/.bashrc"
+}
+
+@test "zsh users get the functions in ~/.zshrc too, and uninstall removes them" {
+	echo 'setopt autocd' >"${HOME}/.zshrc"
+	cp "${HOME}/.zshrc" "${HOME}/.zshrc.orig"
+	SHELL=/bin/zsh "${INSTALL}" >/dev/null
+	[ "$(grep -c '>>> herdr-agent-resume >>>' "${HOME}/.zshrc")" = 1 ]
+	[ "$(grep -c '>>> herdr-agent-resume >>>' "${HOME}/.bashrc")" = 1 ]
+	SHELL=/bin/zsh "${INSTALL}" --uninstall >/dev/null
+	cmp "${HOME}/.zshrc.orig" "${HOME}/.zshrc"
+}
+
+@test "no ~/.zshrc is created for bash users" {
+	"${INSTALL}" >/dev/null
+	[ ! -e "${HOME}/.zshrc" ]
+}
+
+@test "the zshrc snippet works in zsh" {
+	command -v zsh >/dev/null || skip "no zsh here"
+	SHELL=/bin/zsh "${INSTALL}" >/dev/null
+	mkdir -p "${HOME}/bin"
+	printf '#!/bin/sh\necho "$*"\n' >"${HOME}/bin/codex"
+	chmod +x "${HOME}/bin/codex"
+	run env PATH="${HOME}/bin:${PATH}" HC_TERMINAL_ID=t1 zsh -fc "source '${HOME}/.zshrc'; codex resume 019a"
+	[ "${output}" = "--no-daemon resume 019a" ]
 }

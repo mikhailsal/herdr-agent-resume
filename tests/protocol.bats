@@ -23,6 +23,20 @@ teardown() {
 	[ "${output}" = c30603369f98fef581a4098be889175b0c74f0641e49f8b25f4326cb38f97c93 ]
 }
 
+@test "without sha256sum (macOS) the mac comes from shasum" {
+	command -v shasum >/dev/null || skip "no shasum here"
+	mkdir "${TEST_DIR}/bin"
+	ln -s "$(command -v shasum)" "${TEST_DIR}/bin/shasum"
+	PATH="${TEST_DIR}/bin" run hr_mac "pid=74877:time=1795543200:clear=1"
+	[ "${output}" = c30603369f98fef581a4098be889175b0c74f0641e49f8b25f4326cb38f97c93 ]
+}
+
+@test "a long argument is encoded on one line" {
+	body=$(hr_resume_body 1 2 "" "$(printf 'x%.0s' {1..200})")
+	[ "$(printf '%s' "${body}" | wc -l | tr -d ' ')" = 0 ]
+	[ "$(printf '%s' "${body#*argv=}" | base64 --decode | wc -c | tr -d ' ')" = 200 ]
+}
+
 @test "body and mac match the published nvim report" {
 	body=$(hr_resume_body 74877 1795543200 "" nvim -S /home/user/.local/state/nvim/sessions/8f2c1d.vim)
 	[ "${body}" = "pid=74877:time=1795543200:argv=bnZpbQ==,LVM=,L2hvbWUvdXNlci8ubG9jYWwvc3RhdGUvbnZpbS9zZXNzaW9ucy84ZjJjMWQudmlt" ]

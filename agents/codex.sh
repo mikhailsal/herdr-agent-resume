@@ -26,7 +26,7 @@ agent_cwd() {
 }
 
 agent_argv() {
-	RESUME=(codex resume --no-daemon "${HR_FLAGS[@]}" "$1")
+	RESUME=(codex resume --no-daemon ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} "$1")
 }
 
 agent_status() {

@@ -13,6 +13,7 @@ status (OSC 7501) to herdr-core. Bash only; jq is the one dependency.
 - `agents/<name>.sh` - per agent: session id, resume command, kept flags, reply
 - `install.sh` - wires the hooks into each agent's config, `--uninstall` removes them
 - `tests/*.bats` - bats tests; `protocol.bats` checks herdr-core's published vectors;
+  `proc.bats` finds an agent in a real process tree and in macOS `ps` output;
   `tests/helpers.bash` decodes what a test wrote to its fake terminal
 
 ## Rules
@@ -21,6 +22,10 @@ status (OSC 7501) to herdr-core. Bash only; jq is the one dependency.
   Claude or Codex would take as context, and give Cursor the JSON it expects.
 - `bin/herdr-agent-run` must always exec the agent, whatever its report does.
 - Keep `install.sh` idempotent and reversible; back up files before changing them.
+- Linux and macOS both: write for bash 3.2 (no `mapfile`, no `declare -A`, an
+  array that may be empty is expanded as `${a[@]+"${a[@]}"}` under `set -u`)
+  and for BSD tools (no `/proc` without a `ps` fallback, no `readlink -f`,
+  `base64 -w`, `sed -i` or `sha256sum` without a fallback).
 
 ## Quality gates
 
@@ -34,4 +39,5 @@ request, and `make hooks` installs it as a pre-push hook.
   `scripts/size-allowlist.txt` with their current size; they may shrink, never
   grow. Split by responsibility before a limit is reached; do not raise a limit
   or add an exception without the owner's agreement.
-- bats tests (`bats tests`)
+- bats tests (`bats tests`); CI also runs them on macOS with the system bash
+  3.2 and BSD tools

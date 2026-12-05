@@ -5,7 +5,7 @@
 # terminal it only prints the reply the agent expects.
 set -uo pipefail
 
-HR_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+HR_ROOT=$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export HR_ROOT
 
 agent=${1:-}

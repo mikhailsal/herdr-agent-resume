@@ -23,9 +23,9 @@ agent_cwd() {
 
 agent_argv() {
 	if [[ ${#HR_ENV[@]} -gt 0 ]]; then
-		RESUME=(env "${HR_ENV[@]}" agy "${HR_FLAGS[@]}" --conversation "$1")
+		RESUME=(env "${HR_ENV[@]}" agy ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} --conversation "$1")
 	else
-		RESUME=(agy "${HR_FLAGS[@]}" --conversation "$1")
+		RESUME=(agy ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} --conversation "$1")
 	fi
 }
 

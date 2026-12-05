@@ -6,8 +6,11 @@ hr_parent_of() {
 	ps -o ppid= -p "$1" 2>/dev/null | tr -d ' '
 }
 
+# The process's name. macOS ps prints the full path of the program here.
 hr_comm_of() {
-	ps -o comm= -p "$1" 2>/dev/null
+	local comm
+	comm=$(ps -o comm= -p "$1" 2>/dev/null) || return 1
+	echo "${comm##*/}"
 }
 
 hr_is_shell() {
@@ -53,7 +56,8 @@ hr_tty_of() {
 	fi
 	local tty
 	tty=$(ps -o tty= -p "$1" 2>/dev/null | tr -d ' ')
-	[[ -n "${tty}" && "${tty}" != "?" ]] || return 1
+	# No terminal: "?" on Linux, "??" on macOS.
+	[[ -n "${tty}" && "${tty}" != \?* ]] || return 1
 	echo "/dev/${tty}"
 }
 
@@ -63,7 +67,22 @@ hr_cmdline_of() {
 		printf '%s' "${HR_CMDLINE}" | tr '\n' '\0'
 		return 0
 	fi
-	cat "/proc/$1/cmdline" 2>/dev/null
+	if [[ -r "/proc/$1/cmdline" ]]; then
+		cat "/proc/$1/cmdline" 2>/dev/null
+	else
+		hr_cmdline_from_ps "$1"
+	fi
+}
+
+# Without /proc (macOS) ps gives the arguments joined by spaces, so an
+# argument that contains a space comes back split.
+hr_cmdline_from_ps() {
+	local line
+	local -a args=()
+	line=$(ps -ww -o args= -p "$1" 2>/dev/null) || return 1
+	read -r -a args <<<"${line}"
+	[[ ${#args[@]} -gt 0 ]] || return 1
+	printf '%s\0' "${args[@]}"
 }
 
 # hr_keep_flags "<spec>" ARG... prints the arguments listed in spec, each

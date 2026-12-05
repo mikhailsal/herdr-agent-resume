@@ -21,14 +21,25 @@ hr_log() {
 	printf '%s %s\n' "$(date +%T)" "$*" >>"${HR_DEBUG_LOG}" 2>/dev/null || true
 }
 
+# GNU base64 wraps long output and BSD base64 has no -w, so drop the newlines.
 hr_b64() {
-	printf '%s' "$1" | base64 -w0
+	printf '%s' "$1" | base64 | tr -d '\n'
+}
+
+# SHA-256 of stdin as "<hex> ...": sha256sum where there is one, else
+# shasum, which macOS has.
+hr_sha256() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum
+	else
+		shasum -a 256
+	fi
 }
 
 # sha256(body ":" token), hex. Authenticates a report to herdr-core.
 hr_mac() {
 	local sum
-	sum=$(printf '%s:%s' "$1" "${OSC7577_TOKEN:?}" | sha256sum)
+	sum=$(printf '%s:%s' "$1" "${OSC7577_TOKEN:?}" | hr_sha256)
 	echo "${sum%% *}"
 }
 
@@ -81,12 +92,17 @@ hr_report_status() {
 # hr_launch_flags SPEC fills the array HR_FLAGS.
 hr_launch_flags() {
 	HR_FLAGS=()
-	local owner
+	local owner arg
 	owner=$(hr_owner_pid) || return 0
 	local -a cmdline=()
-	mapfile -d '' -t cmdline < <(hr_cmdline_of "${owner}")
+	# Not mapfile: macOS has bash 3.2. The last argument may lack its NUL.
+	while IFS= read -r -d '' arg || [[ -n "${arg}" ]]; do
+		cmdline+=("${arg}")
+	done < <(hr_cmdline_of "${owner}")
 	[[ ${#cmdline[@]} -gt 0 ]] || return 0
-	mapfile -d '' -t HR_FLAGS < <(hr_keep_flags "$1" "${cmdline[@]}")
+	while IFS= read -r -d '' arg; do
+		HR_FLAGS+=("${arg}")
+	done < <(hr_keep_flags "$1" "${cmdline[@]}")
 }
 
 # Variables that make a program believe it runs over SSH, kept on resume so

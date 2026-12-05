@@ -27,7 +27,7 @@ agent_cwd() {
 }
 
 agent_argv() {
-	RESUME=(claude "${HR_FLAGS[@]}" --resume "$1")
+	RESUME=(claude ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} --resume "$1")
 }
 
 agent_status() {

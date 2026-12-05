@@ -16,9 +16,26 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck bats jq
+          sudo apt-get install -y shellcheck bats jq zsh
           curl -fsSL -o /tmp/shfmt https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64
           echo "f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41  /tmp/shfmt" | sha256sum -c -
           sudo install -m 755 /tmp/shfmt /usr/local/bin/shfmt
       - name: Check
         run: scripts/check.sh
+
+  macos:
+    # The tests on a Mac as it comes: the system bash 3.2 and BSD tools, with
+    # nothing from Homebrew on PATH but jq and bats.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bats
+        run: brew install bats-core
+      - name: Test
+        run: |
+          tools=$(mktemp -d)
+          ln -s "$(command -v jq)" "$(command -v bats)" "${tools}/"
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:${tools}"
+          bash --version | head -1
+          bash -c '[[ "${BASH_VERSION}" == 3.2.* ]]'
+          bats tests
