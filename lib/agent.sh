@@ -3,13 +3,14 @@
 #   HR_APP            the agent's name in herdr's status (only if HR_STATUS=1)
 #   HR_FLAG_SPEC      launch flags to keep on resume (see hr_keep_flags)
 #   HR_RESUME_EVENTS  events that carry a session id worth reporting
+#   HR_PROCESS        regex the agent process's command line must match
 #   agent_session_id  JSON on stdin -> session id
 #   agent_cwd         JSON on stdin -> directory to resume in
 #   agent_argv ID     fills RESUME with the resume command
 #   agent_status EV   prints the status to report for an event, or nothing
 #   agent_reply EV    prints what the agent expects on stdout
 
-# HR_FLAG_SPEC and HR_RESUME_EVENTS come from the agents/<name>.sh file.
+# HR_FLAG_SPEC, HR_RESUME_EVENTS and HR_PROCESS come from the agents/<name>.sh file.
 # shellcheck disable=SC2154
 # shellcheck source=lib/herdr.sh
 source "${HR_ROOT:?}/lib/herdr.sh"
@@ -32,10 +33,23 @@ hr_handle_resume() {
 	hr_report_resume "${cwd}" "${RESUME[@]}"
 }
 
+# Some agents run other agents' hooks too (cursor-agent runs Claude Code's), so
+# a hook only acts when the process that ran it is the agent it is written for.
+hr_owner_is_agent() {
+	local owner line
+	owner=$(hr_owner_pid) || return 1
+	line=$(hr_cmdline_of "${owner}" | tr '\0' ' ')
+	[[ " ${line}" =~ ${HR_PROCESS} ]]
+}
+
 # hr_handle EVENT INPUT
 hr_handle() {
 	local event=$1 input=$2 state
 	hr_in_herdr || return 0
+	if ! hr_owner_is_agent; then
+		hr_log "skip ${HR_APP:-?} ${event}: not run by ${HR_APP:-?}"
+		return 0
+	fi
 	hr_log "event ${HR_APP:-?} ${event}"
 	if [[ "${HR_STATUS}" == 1 ]]; then
 		state=$(agent_status "${event}" "${input}")

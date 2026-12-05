@@ -12,6 +12,7 @@ HR_FLAG_SPEC="--yolo:0 --dangerously-bypass-approvals-and-sandbox:0 --full-auto:
 --add-dir:1 --oss:0 --local-provider:1 --no-alt-screen:0"
 HR_FLAG_SPEC=${HR_FLAG_SPEC//$'\n'/ }
 HR_RESUME_EVENTS="SessionStart UserPromptSubmit"
+HR_PROCESS='[ /]codex(\.js)?( |$)'
 
 agent_session_id() {
 	jq -r '.session_id // empty' 2>/dev/null

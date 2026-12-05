@@ -11,6 +11,7 @@ HR_FLAG_SPEC="--dangerously-skip-permissions:0 --allow-dangerously-skip-permissi
 --verbose:0"
 HR_FLAG_SPEC=${HR_FLAG_SPEC//$'\n'/ }
 HR_RESUME_EVENTS="SessionStart UserPromptSubmit"
+HR_PROCESS='[ /]claude( |$)|/claude/versions/'
 
 agent_session_id() {
 	jq -r '.session_id // empty' 2>/dev/null

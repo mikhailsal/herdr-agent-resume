@@ -11,6 +11,7 @@ HR_FLAG_SPEC="--dangerously-skip-permissions:0 --mode:1 --model:1 --effort:1
 --agent:1 --project:1 --sandbox:0 --add-dir:1 --settings:1"
 HR_FLAG_SPEC=${HR_FLAG_SPEC//$'\n'/ }
 HR_RESUME_EVENTS="SessionStart PreInvocation"
+HR_PROCESS='[ /]agy( |$)'
 
 agent_session_id() {
 	jq -r 'select((.invocationNum // 0) == 0) | .conversationId // empty' 2>/dev/null

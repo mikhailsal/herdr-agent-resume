@@ -12,6 +12,7 @@ HR_FLAG_SPEC="-f:0 --force:0 --yolo:0 --auto-review:0 --approve-mcps:0 --trust:0
 --model:1 --mode:1 --plan:0 --sandbox:1 --add-dir:1 --plugin-dir:1"
 HR_FLAG_SPEC=${HR_FLAG_SPEC//$'\n'/ }
 HR_RESUME_EVENTS="sessionStart beforeSubmitPrompt"
+HR_PROCESS='[ /](cursor-agent|agent)( |$)|/cursor-agent/'
 
 agent_session_id() {
 	jq -r '.conversation_id // .session_id // empty' 2>/dev/null

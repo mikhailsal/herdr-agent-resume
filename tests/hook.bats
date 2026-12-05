@@ -74,6 +74,7 @@ reported_cwd() {
 }
 
 @test "cursor: stop reports done, error or idle" {
+	export HR_CMDLINE=$'/x/cursor-agent\n/x/index.js'
 	run "${HOOK}" cursor stop <<<'{"status":"completed"}'
 	[ "${output}" = '{}' ]
 	grep -q 'state=done' "${TTY}"
@@ -91,6 +92,7 @@ reported_cwd() {
 }
 
 @test "agy: only the first model call of a turn reports" {
+	export HR_CMDLINE=agy
 	run "${HOOK}" agy PreInvocation <<<'{"conversationId":"e-3","invocationNum":2}'
 	[ ! -s "${TTY}" ]
 	run "${HOOK}" agy PreInvocation <<<'{"conversationId":"e-3","invocationNum":0,"cwd":"","workspacePaths":["/w"]}'
@@ -101,4 +103,17 @@ reported_cwd() {
 @test "no session id, no report" {
 	run "${HOOK}" claude SessionStart <<<'{}'
 	[ ! -s "${TTY}" ]
+}
+
+@test "a hook run by another agent does nothing (cursor-agent runs Claude hooks)" {
+	export HR_CMDLINE=$'/home/u/.local/bin/cursor-agent\n/home/u/.local/share/cursor-agent/versions/1/index.js'
+	run "${HOOK}" claude UserPromptSubmit <<<'{"session_id":"c-7","cwd":"/w"}'
+	[ "${status}" -eq 0 ]
+	[ ! -s "${TTY}" ]
+}
+
+@test "the real claude binary path is recognized" {
+	export HR_CMDLINE=$'/home/u/.local/share/claude/versions/2.1.337\n--resume\nold'
+	run "${HOOK}" claude SessionStart <<<'{"session_id":"s-2","cwd":"/w"}'
+	[ "$(reported_argv)" = "claude --resume s-2 " ]
 }
