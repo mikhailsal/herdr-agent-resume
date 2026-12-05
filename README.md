@@ -13,7 +13,7 @@ conversation, for example `claude --resume <session-id>`.
 | Agent | Hooks file | Resume command herdr gets |
 |---|---|---|
 | Claude Code | `~/.claude/settings.json` | `claude [flags] --resume <id>` |
-| Codex CLI | `~/.codex/hooks.json` | `codex resume [flags] <id>` |
+| Codex CLI | `~/.codex/hooks.json` | `codex resume --no-daemon [flags] <id>` |
 | Cursor CLI | `~/.cursor/hooks.json` | `cursor-agent [flags] --resume=<id>` |
 | Antigravity CLI | `~/.gemini/config/hooks.json` | `agy [flags] --conversation <id>` |
 
@@ -40,8 +40,21 @@ The installer only touches the agents that are installed, adds each hook once
 `<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards.
 
 Codex asks once to trust new hooks: choose "Trust all and continue".
+Codex runs its hooks only once a session has a prompt, so a fresh or resumed
+Codex reports at its first prompt.
 
 Remove everything it added with `./install.sh --uninstall`.
+
+## Codex and its shared background server
+
+Codex can run sessions in a shared background server (`codex app-server`
+daemon) and show them in the terminal. Hooks then run in that server, outside
+the herdr terminal, and cannot tell herdr anything. The installer adds a small
+`codex` function to `~/.bashrc` that, only inside herdr terminals, starts Codex
+with `--no-daemon`, the way the herdr app starts it, and the resume command
+keeps that flag. A conversation that is still open in the shared server has to
+be closed there first: Codex shows "This conversation is open in another app"
+and takes it over when you press `r`.
 
 ## Antigravity and the locked keyring
 

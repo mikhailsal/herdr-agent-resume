@@ -4,6 +4,9 @@
 # Codex CLI. Hooks: SessionStart, UserPromptSubmit (~/.codex/hooks.json).
 # Codex reports its own status to herdr; this only adds the resume command.
 # Codex does not run SessionStart on resume, so every prompt reports too.
+# Hooks run in the process that runs the session. A Codex attached to the shared
+# background server (the app-server daemon) runs them there, outside herdr, so
+# only a Codex started with --no-daemon reports; its resume keeps --no-daemon.
 
 HR_APP=codex
 HR_FLAG_SPEC="--yolo:0 --dangerously-bypass-approvals-and-sandbox:0 --full-auto:0
@@ -23,7 +26,7 @@ agent_cwd() {
 }
 
 agent_argv() {
-	RESUME=(codex resume "${HR_FLAGS[@]}" "$1")
+	RESUME=(codex resume --no-daemon "${HR_FLAGS[@]}" "$1")
 }
 
 agent_status() {

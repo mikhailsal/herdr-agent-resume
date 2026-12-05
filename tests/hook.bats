@@ -57,10 +57,10 @@ reported_cwd() {
 	[ "$(reported_cwd)" = /work/app ]
 }
 
-@test "codex: flags go after the resume subcommand" {
-	export HR_CMDLINE=$'node\n/x/bin/codex.js\n--yolo\n-m\ngpt-6'
+@test "codex: resumes without the shared server, flags after the subcommand" {
+	export HR_CMDLINE=$'node\n/x/bin/codex.js\n--no-daemon\n--yolo\n-m\ngpt-6'
 	run "${HOOK}" codex SessionStart <<<'{"session_id":"019a","cwd":"/work/api"}'
-	[ "$(reported_argv)" = "codex resume --yolo -m gpt-6 019a " ]
+	[ "$(reported_argv)" = "codex resume --no-daemon --yolo -m gpt-6 019a " ]
 	[ "$(reported_cwd)" = /work/api ]
 }
 

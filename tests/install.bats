@@ -88,3 +88,27 @@ count_ours() {
 	run env -u SSH_CONNECTION -u HC_TERMINAL_ID PATH="${HOME}/bin:${PATH}" bash -c "source '${HOME}/.bashrc'; agy"
 	[ "${output}" = "ssh=none" ]
 }
+
+@test "the bashrc snippet starts Codex without its shared server only in herdr" {
+	"${INSTALL}" >/dev/null
+	mkdir -p "${HOME}/bin"
+	printf '#!/bin/sh\necho "$*"\n' >"${HOME}/bin/codex"
+	chmod +x "${HOME}/bin/codex"
+	run env PATH="${HOME}/bin:${PATH}" HC_TERMINAL_ID=t1 bash -c "source '${HOME}/.bashrc'; codex resume 019a"
+	[ "${output}" = "--no-daemon resume 019a" ]
+	run env -u HC_TERMINAL_ID PATH="${HOME}/bin:${PATH}" bash -c "source '${HOME}/.bashrc'; codex resume 019a"
+	[ "${output}" = "resume 019a" ]
+}
+
+@test "the bashrc block holds functions only for installed agents" {
+	"${INSTALL}" >/dev/null
+	rm -rf "${TEST_DIR}/.codex"
+	"${INSTALL}" >/dev/null
+	grep -q 'agy()' "${HOME}/.bashrc"
+	run grep -c 'codex()' "${HOME}/.bashrc"
+	[ "${output}" = 0 ]
+	rm -rf "${TEST_DIR}/.gemini"
+	"${INSTALL}" >/dev/null
+	run grep -c 'herdr-agent-resume' "${HOME}/.bashrc"
+	[ "${output}" = 0 ]
+}

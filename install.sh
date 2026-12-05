@@ -93,22 +93,27 @@ agy_hooks() {
 		--arg mode "${MODE}" --arg hook "${HOOK}"
 }
 
-# In herdr terminals, start agy as if over SSH so it keeps its login in a file:
-# the desktop keyring is locked when nobody has logged in to the desktop.
-agy_bashrc() {
-	local tmp
-	[[ -f "${BASHRC}" ]] || : >"${BASHRC}"
+# Shell functions for herdr terminals, one for each installed agent that needs
+# one; main fills this in.
+BASHRC_LINES=()
+
+# Write the marked block of BASHRC_LINES into ~/.bashrc, or remove it.
+bashrc_block() {
+	local tmp want=0
+	[[ "${MODE}" == install && ${#BASHRC_LINES[@]} -gt 0 ]] && want=1
+	if [[ ! -f "${BASHRC}" ]]; then
+		((want)) || return 0
+		: >"${BASHRC}"
+	fi
 	tmp=$(mktemp)
 	awk -v b="${BEGIN}" -v e="${END}" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "${BASHRC}" >"${tmp}"
-	if [[ "${MODE}" == install ]]; then
-		cat >>"${tmp}" <<-EOF
-			${BEGIN}
-			# agy keeps its login in a file, not the desktop keyring, when it sees SSH.
-			if [ -n "\${HC_TERMINAL_ID:-}" ]; then
-			  agy() { SSH_CONNECTION="\${SSH_CONNECTION:-herdr}" command agy "\$@"; }
-			fi
-			${END}
-		EOF
+	if ((want)); then
+		{
+			# shellcheck disable=SC2016
+			printf '%s\n' "${BEGIN}" '# Only in herdr terminals:' 'if [ -n "${HC_TERMINAL_ID:-}" ]; then'
+			printf '  %s\n' "${BASHRC_LINES[@]}"
+			printf '%s\n' 'fi' "${END}"
+		} >>"${tmp}"
 	fi
 	if ! cmp -s "${tmp}" "${BASHRC}"; then
 		cp -p "${BASHRC}" "${BASHRC}.bak-herdr-agent-resume-${STAMP}"
@@ -148,6 +153,9 @@ main() {
 		nested_hooks "${HOME}/.codex/hooks.json" codex SessionStart UserPromptSubmit
 		say "Codex: ${MODE} done (~/.codex/hooks.json)"
 		[[ "${MODE}" == uninstall ]] || say "  Codex asks once to trust the new hooks: choose \"Trust all and continue\"."
+		# shellcheck disable=SC2016
+		BASHRC_LINES+=('# Codex runs hooks inside herdr only without its shared background server.'
+			'codex() { command codex --no-daemon "$@"; }')
 	fi
 	if [[ -d "${HOME}/.cursor" ]]; then
 		cursor_hooks "${HOME}/.cursor/hooks.json"
@@ -155,9 +163,13 @@ main() {
 	fi
 	if [[ -d "${HOME}/.gemini" ]]; then
 		agy_hooks "${HOME}/.gemini/config/hooks.json"
-		agy_bashrc
-		say "Antigravity CLI: ${MODE} done (~/.gemini/config/hooks.json, ~/.bashrc)"
+		say "Antigravity CLI: ${MODE} done (~/.gemini/config/hooks.json)"
+		# shellcheck disable=SC2016
+		BASHRC_LINES+=('# agy keeps its login in a file, not the desktop keyring, when it sees SSH.'
+			'agy() { SSH_CONNECTION="${SSH_CONNECTION:-herdr}" command agy "$@"; }')
 	fi
+	bashrc_block
+	say "Shell functions for herdr terminals: ${MODE} done (~/.bashrc)"
 	say "Restart running agents to pick this up."
 }
 
