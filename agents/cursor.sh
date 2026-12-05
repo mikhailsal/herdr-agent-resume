@@ -1,0 +1,52 @@
+# shellcheck shell=bash
+# Variables set here are read by lib/agent.sh, and HR_FLAGS/HR_ENV come from it.
+# shellcheck disable=SC2034,SC2154
+# Cursor CLI (cursor-agent). Hooks: ~/.cursor/hooks.json.
+# cursor-agent does not report its status to herdr, so this does both:
+# the status on every event and the resume command on session start and
+# on every prompt.
+
+HR_APP=cursor-agent
+HR_STATUS=1
+HR_FLAG_SPEC="-f:0 --force:0 --yolo:0 --auto-review:0 --approve-mcps:0 --trust:0
+--model:1 --mode:1 --plan:0 --sandbox:1 --add-dir:1 --plugin-dir:1"
+HR_FLAG_SPEC=${HR_FLAG_SPEC//$'\n'/ }
+HR_RESUME_EVENTS="sessionStart beforeSubmitPrompt"
+
+agent_session_id() {
+	jq -r '.conversation_id // .session_id // empty' 2>/dev/null
+}
+
+# Cursor keeps chats per workspace, so resume in the workspace root.
+agent_cwd() {
+	jq -r '.workspace_roots[0] // .cwd // empty' 2>/dev/null
+}
+
+agent_argv() {
+	RESUME=(cursor-agent "${HR_FLAGS[@]}" "--resume=$1")
+}
+
+# agent_status EVENT INPUT
+agent_status() {
+	case "$1" in
+		sessionStart | sessionEnd) echo idle ;;
+		beforeSubmitPrompt | postToolUse | postToolUseFailure) echo working ;;
+		stop)
+			case "$(hr_json '.status // "completed"' "$2")" in
+				error) echo error ;;
+				aborted) echo idle ;;
+				*) echo "done" ;;
+			esac
+			;;
+		*) ;;
+	esac
+}
+
+# Cursor waits for a JSON answer; beforeSubmitPrompt must let the prompt go.
+agent_reply() {
+	if [[ "$1" == beforeSubmitPrompt ]]; then
+		echo '{"continue":true}'
+	else
+		echo '{}'
+	fi
+}

@@ -1,0 +1,18 @@
+root = true
+
+[*]
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+
+[*.{sh,bats}]
+indent_style = tab
+switch_case_indent = true
+
+[{bin/*,.githooks/*}]
+indent_style = tab
+switch_case_indent = true
+
+[*.{json,yml,md}]
+indent_style = space
+indent_size = 2

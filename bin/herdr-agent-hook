@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Hook entry point for every agent:  herdr-agent-hook <agent> <event>
+# agent: claude | codex | cursor | agy. Reads the hook's JSON on stdin.
+# Never blocks or fails the agent: it always exits 0, and outside a herdr
+# terminal it only prints the reply the agent expects.
+set -uo pipefail
+
+HR_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+export HR_ROOT
+
+agent=${1:-}
+event=${2:-}
+input=$(cat)
+
+case "${agent}" in
+	claude | codex | cursor | agy) ;;
+	*) exit 0 ;;
+esac
+
+# shellcheck source=lib/agent.sh
+source "${HR_ROOT}/lib/agent.sh"
+# shellcheck source=agents/claude.sh
+source "${HR_ROOT}/agents/${agent}.sh"
+
+hr_handle "${event}" "${input}" 2>/dev/null || true
+agent_reply "${event}"
+exit 0

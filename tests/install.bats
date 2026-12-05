@@ -1,0 +1,90 @@
+#!/usr/bin/env bats
+# install.sh against a throwaway HOME with configs that already hold hooks.
+
+setup() {
+	INSTALL="${BATS_TEST_DIRNAME}/../install.sh"
+	TEST_DIR=$(mktemp -d -t herdr-test.XXXXXX)
+	export HOME="${TEST_DIR}"
+	mkdir -p "${HOME}/.claude" "${HOME}/.codex" "${HOME}/.cursor" "${HOME}/.gemini/config"
+	cat >"${HOME}/.claude/settings.json" <<-'EOF'
+		{"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "other-stop"}]}]}}
+	EOF
+	cat >"${HOME}/.codex/hooks.json" <<-'EOF'
+		{"hooks": {"PreToolUse": [{"matcher": "apply_patch", "hooks": [{"type": "command", "command": "freeze"}]}]}}
+	EOF
+	cat >"${HOME}/.cursor/hooks.json" <<-'EOF'
+		{"version": 1, "hooks": {"stop": [{"command": "/old/herdr-7501.sh stop"}, {"command": "keep-me"}]}}
+	EOF
+	echo '{"lint": {"PostToolUse": []}}' >"${HOME}/.gemini/config/hooks.json"
+	echo 'alias ll="ls -l"' >"${HOME}/.bashrc"
+	for f in .claude/settings.json .codex/hooks.json .bashrc; do
+		cp "${HOME}/${f}" "${HOME}/${f}.orig"
+	done
+}
+
+teardown() {
+	# Only ever remove the directory this test created.
+	if [[ "${TEST_DIR:-}" == */herdr-test.* ]]; then
+		rm -rf "${TEST_DIR}"
+	fi
+}
+
+count_ours() {
+	grep -o 'herdr-agent-hook' "$1" | wc -l | tr -d ' '
+}
+
+@test "install adds each hook once and keeps other hooks" {
+	"${INSTALL}" >/dev/null
+	"${INSTALL}" >/dev/null
+	[ "$(count_ours "${HOME}/.claude/settings.json")" = 2 ]
+	[ "$(count_ours "${HOME}/.codex/hooks.json")" = 2 ]
+	[ "$(count_ours "${HOME}/.cursor/hooks.json")" = 6 ]
+	[ "$(count_ours "${HOME}/.gemini/config/hooks.json")" = 2 ]
+	[ "$(jq -r '.hooks.Stop[0].hooks[0].command' "${HOME}/.claude/settings.json")" = other-stop ]
+	[ "$(jq -r .model "${HOME}/.claude/settings.json")" = opus ]
+	[ "$(jq -r '.hooks.PreToolUse[0].matcher' "${HOME}/.codex/hooks.json")" = apply_patch ]
+	jq -e '.lint' "${HOME}/.gemini/config/hooks.json" >/dev/null
+	[ "$(grep -c '>>> herdr-agent-resume >>>' "${HOME}/.bashrc")" = 1 ]
+}
+
+@test "install replaces the old Cursor status hook but keeps others" {
+	"${INSTALL}" >/dev/null
+	run grep -c herdr-7501 "${HOME}/.cursor/hooks.json"
+	[ "${output}" = 0 ]
+	jq -e '.hooks.stop | map(.command) | index("keep-me")' "${HOME}/.cursor/hooks.json" >/dev/null
+}
+
+@test "install backs up the files it changes" {
+	"${INSTALL}" >/dev/null
+	ls "${HOME}"/.claude/settings.json.bak-herdr-agent-resume-* >/dev/null
+	ls "${HOME}"/.bashrc.bak-herdr-agent-resume-* >/dev/null
+}
+
+@test "uninstall restores the original content" {
+	"${INSTALL}" >/dev/null
+	"${INSTALL}" --uninstall >/dev/null
+	for f in .claude/settings.json .codex/hooks.json; do
+		diff <(jq -S . "${HOME}/${f}.orig") <(jq -S . "${HOME}/${f}")
+	done
+	cmp "${HOME}/.bashrc.orig" "${HOME}/.bashrc"
+	[ "$(count_ours "${HOME}/.cursor/hooks.json")" = 0 ]
+	run jq -e '.["herdr-agent-resume"]' "${HOME}/.gemini/config/hooks.json"
+	[ "${status}" -ne 0 ]
+}
+
+@test "agents that are not installed are left alone" {
+	rm -rf "${TEST_DIR}/.codex"
+	"${INSTALL}" >/dev/null
+	[ ! -e "${HOME}/.codex" ]
+}
+
+@test "the bashrc snippet starts agy as if over SSH only in herdr" {
+	"${INSTALL}" >/dev/null
+	mkdir -p "${HOME}/bin"
+	printf '#!/bin/sh\necho "ssh=${SSH_CONNECTION:-none}"\n' >"${HOME}/bin/agy"
+	chmod +x "${HOME}/bin/agy"
+	run env -u SSH_CONNECTION PATH="${HOME}/bin:${PATH}" HC_TERMINAL_ID=t1 bash -c "source '${HOME}/.bashrc'; agy"
+	[ "${output}" = "ssh=herdr" ]
+	run env -u SSH_CONNECTION -u HC_TERMINAL_ID PATH="${HOME}/bin:${PATH}" bash -c "source '${HOME}/.bashrc'; agy"
+	[ "${output}" = "ssh=none" ]
+}

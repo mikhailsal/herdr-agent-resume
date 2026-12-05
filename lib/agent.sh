@@ -1,0 +1,50 @@
+# shellcheck shell=bash
+# What every agent hook does. An agents/<name>.sh file supplies:
+#   HR_APP            the agent's name in herdr's status (only if HR_STATUS=1)
+#   HR_FLAG_SPEC      launch flags to keep on resume (see hr_keep_flags)
+#   HR_RESUME_EVENTS  events that carry a session id worth reporting
+#   agent_session_id  JSON on stdin -> session id
+#   agent_cwd         JSON on stdin -> directory to resume in
+#   agent_argv ID     fills RESUME with the resume command
+#   agent_status EV   prints the status to report for an event, or nothing
+#   agent_reply EV    prints what the agent expects on stdout
+
+# HR_FLAG_SPEC and HR_RESUME_EVENTS come from the agents/<name>.sh file.
+# shellcheck disable=SC2154
+# shellcheck source=lib/herdr.sh
+source "${HR_ROOT:?}/lib/herdr.sh"
+
+HR_STATUS=${HR_STATUS:-0}
+
+hr_json() {
+	jq -r "$1" 2>/dev/null <<<"$2"
+}
+
+hr_handle_resume() {
+	local input=$1 id cwd
+	id=$(agent_session_id <<<"${input}")
+	[[ -n "${id}" ]] || return 0
+	cwd=$(agent_cwd <<<"${input}")
+	hr_launch_flags "${HR_FLAG_SPEC}"
+	hr_ssh_env
+	RESUME=()
+	agent_argv "${id}"
+	hr_report_resume "${cwd}" "${RESUME[@]}"
+}
+
+# hr_handle EVENT INPUT
+hr_handle() {
+	local event=$1 input=$2 state
+	hr_in_herdr || return 0
+	hr_log "event ${HR_APP:-?} ${event}"
+	if [[ "${HR_STATUS}" == 1 ]]; then
+		state=$(agent_status "${event}" "${input}")
+		if [[ -n "${state}" ]]; then
+			hr_report_status "${state}" "${HR_APP}"
+		fi
+	fi
+	if [[ " ${HR_RESUME_EVENTS} " == *" ${event} "* ]]; then
+		hr_handle_resume "${input}"
+	fi
+	return 0
+}

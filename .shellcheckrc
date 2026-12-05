@@ -1,0 +1,5 @@
+# Checks run with --enable=all (scripts/check.sh). Turned off:
+# SC2310, SC2311, SC2312: warn that `set -e` is ignored inside conditions and
+# command substitutions. Hooks deliberately never use `set -e` (they must not
+# fail the agent), and the scripts use these forms on purpose.
+disable=SC2310,SC2311,SC2312

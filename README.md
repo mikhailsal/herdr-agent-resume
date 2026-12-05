@@ -1,0 +1,78 @@
+# herdr-agent-resume
+
+Hooks that make coding agents come back by themselves in
+[herdr](https://herdr.dev) after a reboot, a crash or a core restart.
+
+herdr-core (`hc`) keeps terminals across restarts, and since 0.1.23 it restarts
+the program in a kept terminal if the program told it how, through the OSC 7577
+resume protocol. Claude Code, Codex, Cursor CLI and Antigravity CLI do not
+speak that protocol yet, so after a reboot every agent terminal comes back as
+a bare shell. These hooks tell herdr the exact resume command for the running
+conversation, for example `claude --resume <session-id>`.
+
+| Agent | Hooks file | Resume command herdr gets |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` | `claude [flags] --resume <id>` |
+| Codex CLI | `~/.codex/hooks.json` | `codex resume [flags] <id>` |
+| Cursor CLI | `~/.cursor/hooks.json` | `cursor-agent [flags] --resume=<id>` |
+| Antigravity CLI | `~/.gemini/config/hooks.json` | `agy [flags] --conversation <id>` |
+
+The launch flags that matter are kept (`--dangerously-skip-permissions`,
+`--yolo`, `--model ...` and so on); prompts and old session ids are dropped.
+The report is sent when a session starts and again on every prompt, so it
+follows `/clear`, `/new` and resumed sessions.
+
+Cursor CLI also gets its status shown in herdr (working, done, idle, error):
+unlike the other three, it does not report it on its own.
+
+## Install
+
+Needs bash, jq and herdr-core 0.1.23 or later.
+
+```sh
+git clone https://github.com/mikhailsal/herdr-agent-resume
+cd herdr-agent-resume
+./install.sh            # or: make install
+```
+
+The installer only touches the agents that are installed, adds each hook once
+(running it again changes nothing), and backs up every file it changes as
+`<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards.
+
+Codex asks once to trust new hooks: choose "Trust all and continue".
+
+Remove everything it added with `./install.sh --uninstall`.
+
+## Antigravity and the locked keyring
+
+agy keeps its login in the desktop keyring, which stays locked when nobody has
+logged in to the desktop, for example after a reboot of a machine you use
+remotely. When agy sees an SSH session it keeps its login in a file instead.
+The installer adds a small `agy` function to `~/.bashrc` that, only inside herdr
+terminals, starts agy with `SSH_CONNECTION` set, and the resume command keeps
+that variable. Sign in once in that mode (agy prints a URL and asks for a code).
+
+## How it works
+
+Each hook runs `bin/herdr-agent-hook <agent> <event>` with the hook's JSON on
+stdin. Inside a herdr terminal (`HC_TERMINAL_ID` is set) it finds the agent
+process, builds the resume command and writes a signed OSC 7577 report to the
+agent's terminal; herdr-core keeps it and runs it when it restores the
+terminal. Outside herdr it does nothing but print the reply the agent expects.
+It never blocks a prompt or a tool call, and always exits 0.
+
+Set `HR_DEBUG_LOG=/tmp/herdr-agent-hook.log` in the agent's environment to log
+what the hook reports.
+
+## Development
+
+```sh
+make hooks   # run the checks before every push
+make check   # shellcheck, shfmt, size limits, bats tests
+```
+
+See [CLAUDE.md](CLAUDE.md) for the limits.
+
+## License
+
+MIT
