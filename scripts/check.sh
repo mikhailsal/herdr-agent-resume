@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' 'bin/*' '.githooks/*')
+mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' '*.bash' 'bin/*' '.githooks/*')
 
 echo "== shellcheck"
 shellcheck --severity=style --enable=all "${shell_files[@]}"

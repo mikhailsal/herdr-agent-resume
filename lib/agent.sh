@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# What every agent hook does. An agents/<name>.sh file supplies:
+# What every agent hook does. The caller sets HR_AGENT (claude, codex, cursor,
+# agy) and sources agents/<name>.sh, which supplies:
 #   HR_APP            the agent's name in herdr's status (only if HR_STATUS=1)
 #   HR_FLAG_SPEC      launch flags to keep on resume (see hr_keep_flags)
 #   HR_RESUME_EVENTS  events that carry a session id worth reporting
@@ -10,7 +11,8 @@
 #   agent_status EV   prints the status to report for an event, or nothing
 #   agent_reply EV    prints what the agent expects on stdout
 
-# HR_FLAG_SPEC, HR_RESUME_EVENTS and HR_PROCESS come from the agents/<name>.sh file.
+# HR_FLAG_SPEC, HR_RESUME_EVENTS and HR_PROCESS come from the agents/<name>.sh
+# file, HR_AGENT from the caller.
 # shellcheck disable=SC2154
 # shellcheck source=lib/herdr.sh
 source "${HR_ROOT:?}/lib/herdr.sh"
@@ -30,7 +32,19 @@ hr_handle_resume() {
 	hr_ssh_env
 	RESUME=()
 	agent_argv "${id}"
-	hr_report_resume "${cwd}" "${RESUME[@]}"
+	hr_report_resume "${cwd}" "${HR_ROOT}/bin/herdr-agent-run" "${HR_AGENT:?}" "${RESUME[@]}"
+}
+
+# hr_relaunched COMMAND...: herdr has just resumed the agent through
+# bin/herdr-agent-run, whose process is about to become the agent. Report the
+# same resume command again for that process, before the agent says anything.
+hr_relaunched() {
+	hr_in_herdr || return 0
+	hr_log "relaunched ${HR_AGENT:?} $*"
+	HR_OWNER_PID=$$ hr_report_resume "${PWD}" "${HR_ROOT}/bin/herdr-agent-run" "${HR_AGENT}" "$@"
+	if [[ "${HR_STATUS}" == 1 ]]; then
+		HR_OWNER_PID=$$ hr_report_status idle "${HR_APP}"
+	fi
 }
 
 # Some agents run other agents' hooks too (cursor-agent runs Claude Code's), so

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# What herdr-core runs to resume an agent:  herdr-agent-run <agent> <command...>
+# Codex and Cursor run no hook after a resume until the first prompt, so herdr
+# would lose them if it restarted again before that prompt. This reports the
+# resume command (and Cursor's status) at once, then becomes the agent: exec
+# keeps the process id the report names. The command always runs.
+set -uo pipefail
+
+HR_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+
+agent=${1:-}
+shift
+if [[ $# -eq 0 ]]; then
+	echo "usage: herdr-agent-run <agent> <command...>" >&2
+	exit 2
+fi
+
+case "${agent}" in
+	claude | codex | cursor | agy)
+		HR_AGENT=${agent}
+		# shellcheck source=lib/agent.sh
+		source "${HR_ROOT}/lib/agent.sh"
+		# shellcheck source=agents/claude.sh
+		source "${HR_ROOT}/agents/${agent}.sh"
+		hr_relaunched "$@" 2>/dev/null || true
+		;;
+	*) ;;
+esac
+exec "$@"

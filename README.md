@@ -17,6 +17,13 @@ conversation, for example `claude --resume <session-id>`.
 | Cursor CLI | `~/.cursor/hooks.json` | `cursor-agent [flags] --resume=<id>` |
 | Antigravity CLI | `~/.gemini/config/hooks.json` | `agy [flags] --conversation <id>` |
 
+herdr gets each command behind `bin/herdr-agent-run <agent>`. When herdr
+resumes an agent, that wrapper reports the command again at once and then
+becomes the agent. Codex and Cursor run no hook after a resume until the first
+prompt, so without it a second restart before that prompt would lose them; it
+also shows Cursor in herdr as idle right away. The commands herdr keeps point
+into this clone, so keep the clone where it is.
+
 The launch flags that matter are kept (`--dangerously-skip-permissions`,
 `--yolo`, `--model ...` and so on); prompts and old session ids are dropped.
 The report is sent when a session starts and again on every prompt, so it
@@ -65,6 +72,16 @@ The installer adds a small `agy` function to `~/.bashrc` that, only inside herdr
 terminals, starts agy with `SSH_CONNECTION` set, and the resume command keeps
 that variable. Sign in once in that mode (agy prints a URL and asks for a code).
 
+## Known limits
+
+- If herdr-core stops and starts again within a few seconds, for example when
+  the herdr app starts it right after `hc server stop`, an agent that is still
+  shutting down at that moment comes back as a plain shell
+  ([herdr-core#550](https://github.com/herdrdev/herdr-core/issues/550)).
+  A reboot is not affected: by then every agent has exited.
+- Cursor CLI has no hook for a pending approval, so herdr never shows it as
+  blocked.
+
 ## How it works
 
 Each hook runs `bin/herdr-agent-hook <agent> <event>` with the hook's JSON on
@@ -73,6 +90,10 @@ process, builds the resume command and writes a signed OSC 7577 report to the
 agent's terminal; herdr-core keeps it and runs it when it restores the
 terminal. Outside herdr it does nothing but print the reply the agent expects.
 It never blocks a prompt or a tool call, and always exits 0.
+
+When herdr restores the terminal it runs `bin/herdr-agent-run`, which reports
+the same command for its own process and then execs the agent, so the process
+id in the report stays right.
 
 Set `HR_DEBUG_LOG=/tmp/herdr-agent-hook.log` in the agent's environment to log
 what the hook reports.

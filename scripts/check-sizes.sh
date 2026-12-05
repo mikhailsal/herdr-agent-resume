@@ -60,7 +60,7 @@ while IFS= read -r file; do
 		*) check_file "${file}" "${SOURCE_LIMIT}" ;;
 	esac
 	case "${file}" in
-		*.sh | *.bats | bin/*) check_functions "${file}" ;;
+		*.sh | *.bash | *.bats | bin/*) check_functions "${file}" ;;
 		*) ;;
 	esac
 done < <(git ls-files --cached --others --exclude-standard -- ':!*.md' ':!LICENSE' ':!scripts/size-allowlist.txt')

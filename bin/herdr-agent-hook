@@ -17,6 +17,7 @@ case "${agent}" in
 	*) exit 0 ;;
 esac
 
+HR_AGENT=${agent}
 # shellcheck source=lib/agent.sh
 source "${HR_ROOT}/lib/agent.sh"
 # shellcheck source=agents/claude.sh
