@@ -78,6 +78,21 @@ The installer adds a small `agy` function to `~/.bashrc` that, only inside herdr
 terminals, starts agy with `SSH_CONNECTION` set, and the resume command keeps
 that variable. Sign in once in that mode (agy prints a URL and asks for a code).
 
+## Tested
+
+On Linux with herdr-core 0.1.23, Claude Code 2.1.337, Codex 0.174.0, Cursor
+CLI 2026.12.04 and Antigravity CLI 1.5.25:
+
+- **A real reboot.** Seven agents in herdr terminals (four Claude Code, two
+  Codex, one Cursor) were running when the machine rebooted. Once the herdr
+  app reconnected and started herdr-core, all seven came back by themselves
+  within five seconds, each in its own folder and conversation, and showed
+  as idle in herdr. Each reported its resume command again right away, so the
+  next reboot needs nothing either.
+- **Crashes.** In a separate herdr-core, killed the way herdr-core's own tests
+  do it, Claude Code, Codex and Cursor came back twice in a row with no prompt
+  in between, and Antigravity came back once.
+
 ## Known limits
 
 - If herdr-core stops and starts again within a few seconds, for example when
