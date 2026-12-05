@@ -1,17 +1,26 @@
 #!/usr/bin/env bash
-# What herdr-core runs to resume an agent:  herdr-agent-run <agent> <command...>
-# Codex and Cursor run no hook after a resume until the first prompt, so herdr
-# would lose them if it restarted again before that prompt. This reports the
-# resume command (and Cursor's status) at once, then becomes the agent: exec
-# keeps the process id the report names. The command always runs.
+# Runs an agent and tells herdr about it first:
+#   herdr-agent-run <agent> <command...>          herdr resuming the agent
+#   herdr-agent-run --start <agent> <command...>  the user starting it (the
+#                                                 shell functions install.sh adds)
+# Codex and Cursor run no hook after a resume until the first prompt. On a
+# resume by herdr this reports the resume command (and Cursor's status) at once,
+# so a second restart before that prompt does not lose the agent; on a start by
+# the user it shows Cursor in herdr at once. Then it becomes the agent: exec
+# keeps the process id a report names. The command always runs.
 set -uo pipefail
 
 HR_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 
+start=0
+if [[ "${1:-}" == --start ]]; then
+	start=1
+	shift
+fi
 agent=${1:-}
 shift
 if [[ $# -eq 0 ]]; then
-	echo "usage: herdr-agent-run <agent> <command...>" >&2
+	echo "usage: herdr-agent-run [--start] <agent> <command...>" >&2
 	exit 2
 fi
 
@@ -22,7 +31,11 @@ case "${agent}" in
 		source "${HR_ROOT}/lib/agent.sh"
 		# shellcheck source=agents/claude.sh
 		source "${HR_ROOT}/agents/${agent}.sh"
-		hr_relaunched "$@" 2>/dev/null || true
+		if ((start)); then
+			hr_started "$@" 2>/dev/null || true
+		else
+			hr_relaunched "$@" 2>/dev/null || true
+		fi
 		;;
 	*) ;;
 esac

@@ -59,3 +59,24 @@ teardown() {
 	[ "${status}" -eq 2 ]
 	[[ "${output}" == usage:* ]]
 }
+
+@test "--start: cursor shows up as idle at once, with no resume command" {
+	run "${RUN}" --start cursor "${AGENT}" --resume=c-7
+	[ "${output#* }" = "--resume=c-7" ]
+	grep -q $'\e]7501;state=idle:app=cursor-agent' "${TTY}"
+	run grep -c 7577 "${TTY}"
+	[ "${output}" = 0 ]
+}
+
+@test "--start: a cursor subcommand or --print shows nothing" {
+	run "${RUN}" --start cursor "${AGENT}" login
+	run "${RUN}" --start cursor "${AGENT}" -p "fix the build"
+	[ "${output#* }" = "-p fix the build" ]
+	[ ! -s "${TTY}" ]
+}
+
+@test "--start: an agent that reports its own status shows nothing" {
+	run "${RUN}" --start codex "${AGENT}" resume 019a
+	[ "${output#* }" = "resume 019a" ]
+	[ ! -s "${TTY}" ]
+}

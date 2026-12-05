@@ -27,6 +27,23 @@ agent_argv() {
 	RESUME=(cursor-agent "${HR_FLAGS[@]}" "--resume=$1")
 }
 
+# agent_interactive ARGS: the agent's own screen, not a subcommand or --print.
+agent_interactive() {
+	local arg
+	for arg in "$@"; do
+		case "${arg}" in
+			-p | --print | -v | --version | -h | --help) return 1 ;;
+			*) ;;
+		esac
+	done
+	case "${1:-}" in
+		persist | install-shell-integration | uninstall-shell-integration | login | logout) return 1 ;;
+		mcp | plugin | worker | status | whoami | models | team | bedrock | about) return 1 ;;
+		update | create-chat | generate-rule | rule | help) return 1 ;;
+		*) return 0 ;;
+	esac
+}
+
 # agent_status EVENT INPUT
 agent_status() {
 	case "$1" in

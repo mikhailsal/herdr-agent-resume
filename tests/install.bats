@@ -107,8 +107,36 @@ count_ours() {
 	grep -q 'agy()' "${HOME}/.bashrc"
 	run grep -c 'codex()' "${HOME}/.bashrc"
 	[ "${output}" = 0 ]
-	rm -rf "${TEST_DIR}/.gemini"
+	rm -rf "${TEST_DIR}/.gemini" "${TEST_DIR}/.cursor"
 	"${INSTALL}" >/dev/null
 	run grep -c 'herdr-agent-resume' "${HOME}/.bashrc"
 	[ "${output}" = 0 ]
+}
+
+@test "the bashrc snippet starts Cursor through herdr-agent-run only in herdr" {
+	"${INSTALL}" >/dev/null
+	mkdir -p "${HOME}/bin"
+	printf '#!/bin/sh\necho "$*"\n' >"${HOME}/bin/cursor-agent"
+	chmod +x "${HOME}/bin/cursor-agent"
+	: >"${HOME}/tty"
+	run env PATH="${HOME}/bin:${PATH}" HC_TERMINAL_ID=t1 HR_TTY="${HOME}/tty" \
+		bash -c "source '${HOME}/.bashrc'; cursor-agent --resume=c-7"
+	[ "${output}" = "--resume=c-7" ]
+	grep -q $'\e]7501;state=idle:app=cursor-agent' "${HOME}/tty"
+	run env -u HC_TERMINAL_ID bash -c "source '${HOME}/.bashrc'; type -t cursor-agent"
+	[ "${output}" != function ]
+}
+
+@test "agent is wrapped only when it is Cursor's" {
+	mkdir -p "${HOME}/bin" "${HOME}/cursor-agent/v1" "${HOME}/other"
+	printf '#!/bin/sh\n' >"${HOME}/cursor-agent/v1/cursor-agent"
+	printf '#!/bin/sh\n' >"${HOME}/other/agent"
+	chmod +x "${HOME}/cursor-agent/v1/cursor-agent" "${HOME}/other/agent"
+	ln -s "${HOME}/cursor-agent/v1/cursor-agent" "${HOME}/bin/agent"
+	PATH="${HOME}/bin:/usr/bin:/bin" "${INSTALL}" >/dev/null
+	grep -q '^  agent()' "${HOME}/.bashrc"
+	PATH="${HOME}/other:/usr/bin:/bin" "${INSTALL}" >/dev/null
+	run grep -c '^  agent()' "${HOME}/.bashrc"
+	[ "${output}" = 0 ]
+	grep -q '^  cursor-agent()' "${HOME}/.bashrc"
 }

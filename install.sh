@@ -7,6 +7,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 HOOK="${ROOT}/bin/herdr-agent-hook"
+RUN="${ROOT}/bin/herdr-agent-run"
 STAMP=$(date +%Y%m%d-%H%M%S)
 MODE=install
 BASHRC="${HOME}/.bashrc"
@@ -122,6 +123,21 @@ bashrc_block() {
 	rm -f "${tmp}"
 }
 
+# Cursor runs no hook after --resume until a prompt, so herdr would not see it
+# as an agent until then: start it through herdr-agent-run, which says so.
+# Its command is also called `agent`; wrap that name only if it is Cursor's.
+cursor_functions() {
+	local name agent_path
+	agent_path=$(command -v agent 2>/dev/null || true)
+	BASHRC_LINES+=('# Cursor runs no hook after --resume until a prompt; show it in herdr at once.')
+	for name in cursor-agent agent; do
+		if [[ "${name}" == agent && "$(readlink -f "${agent_path:-/nonexistent}")" != */cursor-agent* ]]; then
+			continue
+		fi
+		BASHRC_LINES+=("${name}() { '${RUN}' --start cursor ${name} \"\$@\"; }")
+	done
+}
+
 main() {
 	case "${1:-}" in
 		"") ;;
@@ -143,7 +159,7 @@ main() {
 		say "jq is required" >&2
 		return 1
 	}
-	chmod +x "${HOOK}"
+	chmod +x "${HOOK}" "${RUN}"
 
 	if [[ -d "${HOME}/.claude" ]]; then
 		nested_hooks "${HOME}/.claude/settings.json" claude SessionStart UserPromptSubmit
@@ -160,6 +176,7 @@ main() {
 	if [[ -d "${HOME}/.cursor" ]]; then
 		cursor_hooks "${HOME}/.cursor/hooks.json"
 		say "Cursor CLI: ${MODE} done (~/.cursor/hooks.json)"
+		cursor_functions
 	fi
 	if [[ -d "${HOME}/.gemini" ]]; then
 		agy_hooks "${HOME}/.gemini/config/hooks.json"

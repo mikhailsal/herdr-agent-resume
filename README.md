@@ -30,7 +30,11 @@ The report is sent when a session starts and again on every prompt, so it
 follows `/clear`, `/new` and resumed sessions.
 
 Cursor CLI also gets its status shown in herdr (working, done, idle, error):
-unlike the other three, it does not report it on its own.
+unlike the other three, it does not report it on its own. When it continues a
+chat (`--resume`, `ls`, `resume`) it runs no hook until the first prompt, and
+herdr cannot tell it is an agent from its process name. So the installer adds
+`cursor-agent` and `agent` functions for herdr terminals that start it through
+`bin/herdr-agent-run --start`, which shows it as idle at once.
 
 ## Install
 
@@ -44,7 +48,9 @@ cd herdr-agent-resume
 
 The installer only touches the agents that are installed, adds each hook once
 (running it again changes nothing), and backs up every file it changes as
-`<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards.
+`<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards. The
+shell functions it adds to `~/.bashrc` (for Codex, Cursor and agy, only inside
+herdr terminals) take effect in new terminals, or after `exec bash`.
 
 Codex asks once to trust new hooks: choose "Trust all and continue".
 Codex runs its hooks only once a session has a prompt, so a fresh or resumed

@@ -9,6 +9,8 @@
 #   agent_cwd         JSON on stdin -> directory to resume in
 #   agent_argv ID     fills RESUME with the resume command
 #   agent_status EV   prints the status to report for an event, or nothing
+#   agent_interactive ARGS  whether a command line starts the agent itself
+#                     rather than a subcommand such as login (if HR_STATUS=1)
 #   agent_reply EV    prints what the agent expects on stdout
 
 # HR_FLAG_SPEC, HR_RESUME_EVENTS and HR_PROCESS come from the agents/<name>.sh
@@ -33,6 +35,17 @@ hr_handle_resume() {
 	RESUME=()
 	agent_argv "${id}"
 	hr_report_resume "${cwd}" "${HR_ROOT}/bin/herdr-agent-run" "${HR_AGENT:?}" "${RESUME[@]}"
+}
+
+# hr_started COMMAND...: the user starts the agent through a shell function.
+# An agent herdr gets no status from until a hook runs (Cursor after --resume
+# runs none until a prompt) shows up as idle at once.
+hr_started() {
+	hr_in_herdr || return 0
+	[[ "${HR_STATUS}" == 1 ]] || return 0
+	shift # the command name
+	agent_interactive "$@" || return 0
+	HR_OWNER_PID=$$ hr_report_status idle "${HR_APP}"
 }
 
 # hr_relaunched COMMAND...: herdr has just resumed the agent through
