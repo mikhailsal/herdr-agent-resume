@@ -27,7 +27,9 @@ into this clone, so keep the clone where it is.
 The launch flags that matter are kept (`--dangerously-skip-permissions`,
 `--yolo`, `--model ...` and so on); prompts and old session ids are dropped.
 The report is sent when a session starts and again on every prompt, so it
-follows `/clear`, `/new` and resumed sessions.
+follows `/clear`, `/new` and resumed sessions. A new Claude Code session is
+not saved until its first prompt, so until then herdr gets plain
+`claude [flags]` and brings back a new session.
 
 Cursor CLI also gets its status shown in herdr (working, done, idle, error):
 unlike the other three, it does not report it on its own. When it continues a

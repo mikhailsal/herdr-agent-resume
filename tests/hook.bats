@@ -45,6 +45,23 @@ teardown() {
 	[ "$(reported_cwd)" = /work/app ]
 }
 
+@test "claude: a new session without a transcript yet restarts claude instead" {
+	export HR_CMDLINE=$'claude\n--model\nopus'
+	input="{\"session_id\":\"s-3\",\"cwd\":\"/work/app\",\"source\":\"startup\",\"transcript_path\":\"${TEST_DIR}/s-3.jsonl\"}"
+	run "${HOOK}" claude SessionStart <<<"${input}"
+	[ "$(reported_argv)" = "${RUN} claude claude --model opus " ]
+	echo '{"type":"user"}' >"${TEST_DIR}/s-3.jsonl"
+	: >"${TTY}"
+	run "${HOOK}" claude SessionStart <<<"${input}"
+	[ "$(reported_argv)" = "${RUN} claude claude --model opus --resume s-3 " ]
+}
+
+@test "claude: the first prompt reports --resume before the transcript is written" {
+	export HR_CMDLINE=$'claude'
+	run "${HOOK}" claude UserPromptSubmit <<<"{\"session_id\":\"s-4\",\"transcript_path\":\"${TEST_DIR}/s-4.jsonl\"}"
+	[ "$(reported_argv)" = "${RUN} claude claude --resume s-4 " ]
+}
+
 @test "codex: resumes without the shared server, flags after the subcommand" {
 	export HR_CMDLINE=$'node\n/x/bin/codex.js\n--no-daemon\n--yolo\n-m\ngpt-6'
 	run "${HOOK}" codex SessionStart <<<'{"session_id":"019a","cwd":"/work/api"}'

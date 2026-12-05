@@ -7,7 +7,7 @@
 #   HR_PROCESS        regex the agent process's command line must match
 #   agent_session_id  JSON on stdin -> session id
 #   agent_cwd         JSON on stdin -> directory to resume in
-#   agent_argv ID     fills RESUME with the resume command
+#   agent_argv ID EVENT INPUT  fills RESUME with the resume command
 #   agent_status EV   prints the status to report for an event, or nothing
 #   agent_interactive ARGS  whether a command line starts the agent itself
 #                     rather than a subcommand such as login (if HR_STATUS=1)
@@ -25,15 +25,16 @@ hr_json() {
 	jq -r "$1" 2>/dev/null <<<"$2"
 }
 
+# hr_handle_resume EVENT INPUT
 hr_handle_resume() {
-	local input=$1 id cwd
+	local event=$1 input=$2 id cwd
 	id=$(agent_session_id <<<"${input}")
 	[[ -n "${id}" ]] || return 0
 	cwd=$(agent_cwd <<<"${input}")
 	hr_launch_flags "${HR_FLAG_SPEC}"
 	hr_ssh_env
 	RESUME=()
-	agent_argv "${id}"
+	agent_argv "${id}" "${event}" "${input}"
 	hr_report_resume "${cwd}" "${HR_ROOT}/bin/herdr-agent-run" "${HR_AGENT:?}" "${RESUME[@]}"
 }
 
@@ -85,7 +86,7 @@ hr_handle() {
 		fi
 	fi
 	if [[ " ${HR_RESUME_EVENTS} " == *" ${event} "* ]]; then
-		hr_handle_resume "${input}"
+		hr_handle_resume "${event}" "${input}"
 	fi
 	return 0
 }

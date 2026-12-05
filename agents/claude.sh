@@ -26,8 +26,16 @@ agent_cwd() {
 	fi
 }
 
+# A new session has no transcript until its first prompt, and claude --resume
+# cannot open it ("No conversation found"). Until then, start a new session.
 agent_argv() {
-	RESUME=(claude ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} --resume "$1")
+	local transcript
+	transcript=$(hr_json '.transcript_path // empty' "$3")
+	if [[ "$2" == SessionStart && -n "${transcript}" && ! -s "${transcript}" ]]; then
+		RESUME=(claude ${HR_FLAGS[@]+"${HR_FLAGS[@]}"})
+	else
+		RESUME=(claude ${HR_FLAGS[@]+"${HR_FLAGS[@]}"} --resume "$1")
+	fi
 }
 
 agent_status() {
