@@ -27,9 +27,27 @@ into this clone, so keep the clone where it is.
 The launch flags that matter are kept (`--dangerously-skip-permissions`,
 `--yolo`, `--model ...` and so on); prompts and old session ids are dropped.
 The report is sent when a session starts and again on every prompt, so it
-follows `/clear`, `/new` and resumed sessions. A new Claude Code session is
-not saved until its first prompt, so until then herdr gets plain
-`claude [flags]` and brings back a new session.
+follows new chats and resumed sessions. A new Claude Code session is not
+saved until its first prompt, so until then herdr gets plain `claude [flags]`
+and brings back a new session.
+
+A new chat inside a running agent is picked up as follows:
+
+| Agent | New chat | Until its first prompt herdr brings back | From its first prompt |
+| --- | --- | --- | --- |
+| Claude Code | `/clear` | a new session (`claude [flags]`) | the new session |
+| Codex | `/new` | the previous chat | the new chat |
+| Cursor CLI | `/clear` | the previous chat | the new chat |
+| Antigravity CLI | | the previous chat | the new chat |
+
+Codex and Cursor run no hook when a new chat starts, and agy none before a
+prompt, so herdr learns of the new chat from its first prompt; a chat with no
+prompt yet has nothing to lose. The Antigravity row follows from its hooks
+and was not tried live.
+
+A Codex attached to a running app-server daemon reports nothing to herdr: its
+hooks run in the daemon, outside the herdr terminal. Start it with
+`--no-daemon` when a daemon runs.
 
 Cursor CLI also gets its status shown in herdr (working, done, idle, error,
 and blocked while it asks a question or waits for an approval): unlike the
