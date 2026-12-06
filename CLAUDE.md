@@ -24,6 +24,9 @@ status (OSC 7501) to herdr-core. Bash only; jq is the one dependency.
 
 - A hook must never break the agent: always exit 0, never print anything
   Claude or Codex would take as context, and give Cursor the JSON it expects.
+- Hooks run before every prompt, so keep them fast: no process in a loop, and
+  read `/proc` rather than run `ps` (one `ps` takes 70 ms or more on a busy
+  machine; `lib/proc.sh` falls back to it only without `/proc`).
 - `bin/herdr-agent-run` must always exec the agent, whatever its report does.
 - Keep `install.sh` idempotent and reversible; back up files before changing them.
 - Linux and macOS both: write for bash 3.2 (no `mapfile`, no `declare -A`, an

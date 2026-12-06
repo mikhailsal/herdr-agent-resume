@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # lib/proc.sh: finding the agent process, its terminal and its arguments.
-# The first test runs a real process tree; the rest fake what ps prints on
-# Linux and on macOS.
+# The first test runs a real process tree; the rest fake /proc, or what ps
+# prints on Linux and on macOS.
 
 setup() {
 	ROOT=$(cd "${BATS_TEST_DIRNAME}/.." && pwd)
@@ -28,6 +28,8 @@ teardown() {
 		source "${ROOT}/lib/proc.sh"
 		owner=\$(hr_owner_pid) || exit 1
 		[ "\${owner}" = "\${PPID}" ] || exit 2
+		# Without /proc (macOS) ps finds the same process.
+		[ "\$(HR_PROC=/nonexistent hr_owner_pid)" = "\${owner}" ] || exit 3
 		echo "comm=\$(hr_comm_of "\${owner}")"
 		echo "args=\$(hr_cmdline_of "\${owner}" | tr '\0' ' ')"
 		echo "ps=\$(hr_cmdline_from_ps "\${owner}" | tr '\0' ' ')"
@@ -41,7 +43,27 @@ teardown() {
 	[ "${lines[2]}" = "ps=${TEST_DIR}/claude ${TEST_DIR}/agent.sh --model opus " ]
 }
 
+@test "/proc: parent, name and terminal, whatever the process name holds" {
+	local proc="${TEST_DIR}/proc"
+	export HR_PROC="${proc}"
+	mkdir -p "${proc}/42" "${proc}/43" "${proc}/44"
+	# pts/7 is major 136, minor 7; pts/300 is major 137, minor 44.
+	echo '42 (my (odd) agent) S 17 42 42 34823 42 4194560 0' >"${proc}/42/stat"
+	echo 'my (odd) agent' >"${proc}/42/comm"
+	echo '43 (x) S 42 43 43 35116 43 0' >"${proc}/43/stat"
+	echo '44 (x) S 42 44 44 0 -1 0' >"${proc}/44/stat"
+	[ "$(hr_parent_of 42)" = 17 ]
+	[ "$(hr_comm_of 42)" = "my (odd) agent" ]
+	[ "$(hr_tty_of 42)" = /dev/pts/7 ]
+	[ "$(hr_tty_of 43)" = /dev/pts/300 ]
+	# No terminal in /proc: ps has the last word.
+	ps() { echo ' ?'; }
+	run hr_tty_of 44
+	[ "${status}" -ne 0 ]
+}
+
 @test "a process name is the program's file name, even as a full path (macOS)" {
+	export HR_PROC="${TEST_DIR}/no-proc"
 	ps() { echo /Users/me/.local/bin/herdr-core; }
 	[ "$(hr_comm_of 1)" = herdr-core ]
 	ps() { echo -zsh; }
@@ -51,6 +73,7 @@ teardown() {
 }
 
 @test "a process without a terminal has none: ? on Linux, ?? on macOS" {
+	export HR_PROC="${TEST_DIR}/no-proc"
 	ps() { echo ' ?'; }
 	run hr_tty_of 1
 	[ "${status}" -ne 0 ]
@@ -64,6 +87,7 @@ teardown() {
 }
 
 @test "without /proc the arguments come from ps, split on spaces, never globbed" {
+	export HR_PROC="${TEST_DIR}/no-proc"
 	ps() { echo "/x/cursor-agent  --model gpt-6 *  do it"; }
 	[ "$(hr_cmdline_from_ps 1 | tr '\0' '|')" = "/x/cursor-agent|--model|gpt-6|*|do|it|" ]
 	ps() { :; }

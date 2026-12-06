@@ -1,15 +1,38 @@
 # shellcheck shell=bash
 # Process helpers: find the agent process that owns this hook, its terminal,
 # and the flags it was started with.
+#
+# On Linux they read /proc: that starts no process, while one ps takes 70 ms
+# or more on a machine with many processes, and a hook asks a dozen times.
+# macOS has no /proc, so there they ask ps.
+
+HR_PROC=${HR_PROC:-/proc}
+
+# hr_proc_stat PID: the fields of /proc/PID/stat after the process name (which
+# may hold spaces and parentheses), from the state on: state ppid pgrp
+# session tty_nr ...
+hr_proc_stat() {
+	local stat
+	IFS= read -r stat 2>/dev/null <"${HR_PROC}/$1/stat" || return 1
+	echo "${stat##*) }"
+}
 
 hr_parent_of() {
+	local stat ppid
+	if stat=$(hr_proc_stat "$1"); then
+		read -r _ ppid _ <<<"${stat}"
+		echo "${ppid}"
+		return 0
+	fi
 	ps -o ppid= -p "$1" 2>/dev/null | tr -d ' '
 }
 
 # The process's name. macOS ps prints the full path of the program here.
 hr_comm_of() {
 	local comm
-	comm=$(ps -o comm= -p "$1" 2>/dev/null) || return 1
+	if ! IFS= read -r comm 2>/dev/null <"${HR_PROC}/$1/comm"; then
+		comm=$(ps -o comm= -p "$1" 2>/dev/null) || return 1
+	fi
 	echo "${comm##*/}"
 }
 
@@ -55,10 +78,22 @@ hr_tty_of() {
 		return 0
 	fi
 	local tty
-	tty=$(ps -o tty= -p "$1" 2>/dev/null | tr -d ' ')
+	tty=$(hr_proc_tty "$1") || tty=$(ps -o tty= -p "$1" 2>/dev/null | tr -d ' ')
 	# No terminal: "?" on Linux, "??" on macOS.
 	[[ -n "${tty}" && "${tty}" != \?* ]] || return 1
 	echo "/dev/${tty}"
+}
+
+# hr_proc_tty PID: the process's pseudo-terminal from /proc, e.g. pts/7. The
+# stat file gives it as a device number; pts devices have majors 136 to 143.
+hr_proc_tty() {
+	local stat tty_nr major minor
+	stat=$(hr_proc_stat "$1") || return 1
+	read -r _ _ _ _ tty_nr _ <<<"${stat}"
+	major=$(((tty_nr >> 8) & 0xfff))
+	minor=$(((tty_nr & 0xff) | ((tty_nr >> 12) & 0xfff00)))
+	((major >= 136 && major <= 143)) || return 1
+	echo "pts/$(((major - 136) * 256 + minor))"
 }
 
 # Print a process's argv, one NUL-terminated argument each.
@@ -67,8 +102,8 @@ hr_cmdline_of() {
 		printf '%s' "${HR_CMDLINE}" | tr '\n' '\0'
 		return 0
 	fi
-	if [[ -r "/proc/$1/cmdline" ]]; then
-		cat "/proc/$1/cmdline" 2>/dev/null
+	if [[ -r "${HR_PROC}/$1/cmdline" ]]; then
+		cat "${HR_PROC}/$1/cmdline" 2>/dev/null
 	else
 		hr_cmdline_from_ps "$1"
 	fi

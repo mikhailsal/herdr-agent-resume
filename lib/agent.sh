@@ -76,8 +76,11 @@ hr_owner_is_agent() {
 
 # hr_handle EVENT INPUT
 hr_handle() {
-	local event=$1 input=$2 state
+	local event=$1 input=$2 state owner
 	hr_in_herdr || return 0
+	# Find the agent process once; every report below names it.
+	owner=$(hr_owner_pid) || return 0
+	HR_OWNER_PID=${owner}
 	if ! hr_owner_is_agent; then
 		hr_log "skip ${HR_APP:-?} ${event}: not run by ${HR_APP:-?}"
 		return 0
