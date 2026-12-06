@@ -12,12 +12,16 @@
 #   agent_interactive ARGS  whether a command line starts the agent itself
 #                     rather than a subcommand such as login (if HR_STATUS=1)
 #   agent_reply EV    prints what the agent expects on stdout
+# and, to have its waits for the user followed in its terminal title,
+# HR_TITLE_WATCH=1 and agent_title_status (see lib/watch.sh).
 
 # HR_FLAG_SPEC, HR_RESUME_EVENTS and HR_PROCESS come from the agents/<name>.sh
 # file, HR_AGENT from the caller.
 # shellcheck disable=SC2154
 # shellcheck source=lib/herdr.sh
 source "${HR_ROOT:?}/lib/herdr.sh"
+# shellcheck source=lib/watch.sh
+source "${HR_ROOT}/lib/watch.sh"
 
 HR_STATUS=${HR_STATUS:-0}
 
@@ -87,6 +91,7 @@ hr_handle() {
 	fi
 	if [[ " ${HR_RESUME_EVENTS} " == *" ${event} "* ]]; then
 		hr_handle_resume "${event}" "${input}"
+		hr_watch_start
 	fi
 	return 0
 }

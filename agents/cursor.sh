@@ -60,6 +60,23 @@ agent_status() {
 	esac
 }
 
+# No hook runs while Cursor asks a question or waits for an approval, but its
+# terminal title says so: "<chat> - ❓ Waiting for you", "<chat> - 🔐 Waiting
+# for confirmation", "<chat> - ✅ Ready", and "<chat> - ⏳ Working" and the like
+# while it works (the emoji can be turned off). A title without " - " is the
+# chat name alone and says nothing.
+HR_TITLE_WATCH=1
+
+agent_title_status() {
+	case "$1" in
+		*" - "*"Waiting for you") TITLE_STATUS="blocked question" ;;
+		*" - "*"Waiting for confirmation") TITLE_STATUS="blocked permission" ;;
+		*" - "*Ready) TITLE_STATUS=idle ;;
+		*" - "*) TITLE_STATUS=working ;;
+		*) TITLE_STATUS="" ;;
+	esac
+}
+
 # Cursor waits for a JSON answer; beforeSubmitPrompt must let the prompt go.
 agent_reply() {
 	if [[ "$1" == beforeSubmitPrompt ]]; then

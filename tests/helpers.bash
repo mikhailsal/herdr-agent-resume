@@ -22,3 +22,8 @@ reported_cwd() {
 reported_pid() {
 	grep -o $'7577;pid=[0-9]*' "${TTY}" | cut -d= -f2
 }
+
+# The 7501 status records written to the fake terminal, one per line.
+reported_statuses() {
+	tr '\033' '\n' <"${TTY}" | sed -n 's/^]7501;//p'
+}

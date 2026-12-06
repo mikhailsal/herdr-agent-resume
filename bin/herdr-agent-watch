@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Follows an agent's terminal title and reports the waits for the user that its
+# hooks cannot see (lib/watch.sh):  herdr-agent-watch <agent>
+# HR_OWNER_PID names the agent process; the agent's hooks start this in the
+# background, and it exits when the agent does.
+set -uo pipefail
+
+HR_ROOT=$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export HR_ROOT
+
+agent=${1:-}
+case "${agent}" in
+	cursor) ;;
+	*) exit 0 ;;
+esac
+
+HR_AGENT=${agent}
+# shellcheck source=lib/agent.sh
+source "${HR_ROOT}/lib/agent.sh"
+# shellcheck source=agents/cursor.sh
+source "${HR_ROOT}/agents/${agent}.sh"
+
+hr_in_herdr || exit 0
+hr_watch_run 2>/dev/null
+exit 0

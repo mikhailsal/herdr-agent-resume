@@ -31,8 +31,9 @@ follows `/clear`, `/new` and resumed sessions. A new Claude Code session is
 not saved until its first prompt, so until then herdr gets plain
 `claude [flags]` and brings back a new session.
 
-Cursor CLI also gets its status shown in herdr (working, done, idle, error):
-unlike the other three, it does not report it on its own. When it continues a
+Cursor CLI also gets its status shown in herdr (working, done, idle, error,
+and blocked while it asks a question or waits for an approval): unlike the
+other three, it does not report it on its own. When it continues a
 chat (`--resume`, `ls`, `resume`) it runs no hook until the first prompt, and
 herdr cannot tell it is an agent from its process name. So the installer adds
 `cursor-agent` and `agent` functions for herdr terminals that start it through
@@ -119,8 +120,11 @@ that contains a space is kept as separate words.
   shutting down at that moment comes back as a plain shell
   ([herdr-core#550](https://github.com/herdrdev/herdr-core/issues/550)).
   A reboot is not affected: by then every agent has exited.
-- Cursor CLI has no hook for a pending approval, so herdr never shows it as
-  blocked.
+- Cursor CLI runs no hook while it asks a question or waits for an approval
+  ([a known Cursor bug](https://forum.cursor.com/t/cursor-cli-askquestion-tool-skips-pretooluse-and-posttooluse-hooks/161836)),
+  so the blocked status comes from its terminal title instead (see
+  [How it works](#how-it-works)). If Cursor stops putting its state in the
+  title, or the title is turned off, herdr shows such a wait as working.
 
 ## How it works
 
@@ -134,6 +138,14 @@ It never blocks a prompt or a tool call, and always exits 0.
 When herdr restores the terminal it runs `bin/herdr-agent-run`, which reports
 the same command for its own process and then execs the agent, so the process
 id in the report stays right.
+
+Cursor shows its state in the terminal title (`<chat> - ❓ Waiting for you`,
+`<chat> - 🔐 Waiting for confirmation`, `<chat> - ⏳ Working`), but runs no hook
+when it starts waiting. So its first hook in a session (a session start or a
+prompt) also starts `bin/herdr-agent-watch` in the background, one per Cursor
+process. It follows the title with `hc events` and reports blocked while Cursor
+waits, then working or idle when the wait ends; everything else stays with the
+hooks. It exits when Cursor does.
 
 Set `HR_DEBUG_LOG=/tmp/herdr-agent-hook.log` in the agent's environment to log
 what the hook reports.

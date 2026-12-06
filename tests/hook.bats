@@ -11,6 +11,8 @@ setup() {
 	: >"${TTY}"
 	export HC_TERMINAL_ID=t99 OSC7577_TOKEN=test-token
 	export HR_OWNER_PID=4242 HR_TTY="${TTY}"
+	# No title watcher (tests/watch.bats covers it).
+	export HR_HC="${TEST_DIR}/no-such-hc" TMPDIR="${TEST_DIR}"
 	unset SSH_CONNECTION SSH_CLIENT SSH_TTY CLAUDE_PROJECT_DIR
 }
 

@@ -79,13 +79,15 @@ hr_report_resume() {
 	hr_send "${tty}" "${HR_ESC}]7577;${body}:mac=$(hr_mac "${body}")${HR_ST}"
 }
 
-# hr_report_status STATE APP sets the agent's status in herdr.
+# hr_report_status STATE APP [KIND] sets the agent's status in herdr. KIND
+# says what a blocked agent waits for: permission, question or auth.
 hr_report_status() {
-	local owner tty
+	local owner tty record="state=$1"
+	[[ -z "${3:-}" ]] || record+=":kind=$3"
 	owner=$(hr_owner_pid) || return 0
 	tty=$(hr_tty_of "${owner}") || return 0
-	hr_log "status owner=${owner} tty=${tty} state=$1 app=$2"
-	hr_send "${tty}" "${HR_ESC}]7501;state=$1:app=$2${HR_ST}"
+	hr_log "status owner=${owner} tty=${tty} ${record} app=$2"
+	hr_send "${tty}" "${HR_ESC}]7501;${record}:app=$2${HR_ST}"
 }
 
 # Flags the agent was started with that are worth keeping on resume.

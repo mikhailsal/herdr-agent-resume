@@ -7,13 +7,17 @@ status (OSC 7501) to herdr-core. Bash only; jq is the one dependency.
 
 - `bin/herdr-agent-hook` - entry point every hook calls: `<agent> <event>`, JSON on stdin
 - `bin/herdr-agent-run` - what herdr runs to resume an agent: reports again, then execs it
+- `bin/herdr-agent-watch` - started by Cursor's hooks: follows its terminal title
+  and reports the waits no hook sees (logic in `lib/watch.sh`)
 - `lib/agent.sh` - the flow shared by all agents
 - `lib/herdr.sh` - OSC 7501/7577 reports (wire format: herdr-core `crates/herdr-core/src/resume/protocol.rs`)
 - `lib/proc.sh` - finding the agent process, its terminal and launch flags
+- `lib/watch.sh` - the title watcher: one per agent process, via `hc events`
 - `agents/<name>.sh` - per agent: session id, resume command, kept flags, reply
 - `install.sh` - wires the hooks into each agent's config, `--uninstall` removes them
 - `tests/*.bats` - bats tests; `protocol.bats` checks herdr-core's published vectors;
   `proc.bats` finds an agent in a real process tree and in macOS `ps` output;
+  `watch.bats` runs the title watcher against a fake `hc events` stream;
   `tests/helpers.bash` decodes what a test wrote to its fake terminal
 
 ## Rules
