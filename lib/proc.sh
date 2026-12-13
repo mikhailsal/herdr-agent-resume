@@ -175,9 +175,10 @@ hr_cmdline_of() {
 }
 
 # Without /proc (macOS) ps gives the arguments joined by spaces, so an
-# argument that contains a space comes back split.
+# argument that contains a space comes back split. IFS is set because bash 3.2
+# passes the one of "IFS= read ... < <(hr_cmdline_of PID)" on to here.
 hr_cmdline_from_ps() {
-	local line
+	local line IFS=$' \t\n'
 	local -a args=()
 	line=$(ps -ww -o args= -p "$1" 2>/dev/null) || return 1
 	read -r -a args <<<"${line}"
