@@ -70,6 +70,71 @@ hr_owner_pid() {
 	return 1
 }
 
+# hr_root_pid PID: the process herdr-core started in PID's terminal, normally
+# its shell: the one on the way up from PID whose parent is herdr-core.
+hr_root_pid() {
+	local pid=$1 parent
+	while [[ "${pid:-0}" -gt 1 ]]; do
+		parent=$(hr_parent_of "${pid}")
+		[[ -n "${parent}" ]] || return 1
+		if [[ "$(hr_comm_of "${parent}")" == herdr-core ]]; then
+			echo "${pid}"
+			return 0
+		fi
+		pid=${parent}
+	done
+	return 1
+}
+
+# The process that ran this hook: the nearest one above it that is no shell.
+hr_runner_pid() {
+	if [[ -n "${HR_RUNNER_PID:-}" ]]; then
+		echo "${HR_RUNNER_PID}"
+		return 0
+	fi
+	local pid
+	pid=$(hr_parent_of $$)
+	while [[ "${pid:-0}" -gt 1 ]]; do
+		if ! hr_is_shell "${pid}"; then
+			echo "${pid}"
+			return 0
+		fi
+		pid=$(hr_parent_of "${pid}")
+	done
+	return 1
+}
+
+# hr_is_nested OWNER PROGRAM: whether the agent that ran this hook was started
+# by another one in the same terminal, as when Codex runs "codex exec". That is
+# so if above it, up to OWNER, a process's program matches the regex PROGRAM.
+# What merely starts an agent (timeout, node with codex.js) does not match.
+hr_is_nested() {
+	local pid program
+	pid=$(hr_runner_pid) || return 1
+	while [[ "${pid:-0}" -gt 1 && "${pid}" != "$1" ]]; do
+		pid=$(hr_parent_of "${pid}")
+		program=""
+		IFS= read -r -d '' program < <(hr_cmdline_of "${pid}") || true
+		if [[ "${program}" =~ $2 ]]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# hr_environ_of PID NAME: a variable PID was started with. Only from /proc:
+# without it (macOS) there is no answer.
+hr_environ_of() {
+	local entry
+	while IFS= read -r -d '' entry; do
+		if [[ "${entry}" == "$2="* ]]; then
+			echo "${entry#*=}"
+			return 0
+		fi
+	done 2>/dev/null <"${HR_PROC}/$1/environ"
+	return 1
+}
+
 # The terminal device of a process, e.g. /dev/pts/7. Hooks run without a
 # controlling terminal, so /dev/tty does not work for them.
 hr_tty_of() {

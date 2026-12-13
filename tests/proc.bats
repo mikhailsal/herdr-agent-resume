@@ -8,7 +8,7 @@ setup() {
 	# shellcheck source=lib/proc.sh
 	source "${ROOT}/lib/proc.sh"
 	TEST_DIR=$(mktemp -d -t herdr-test.XXXXXX)
-	unset HR_OWNER_PID HR_TTY HR_CMDLINE
+	unset HR_OWNER_PID HR_RUNNER_PID HR_TTY HR_CMDLINE
 }
 
 teardown() {
@@ -41,6 +41,47 @@ teardown() {
 	[ "${lines[0]}" = comm=claude ]
 	[ "${lines[1]}" = "args=${TEST_DIR}/claude ${TEST_DIR}/agent.sh --model opus " ]
 	[ "${lines[2]}" = "ps=${TEST_DIR}/claude ${TEST_DIR}/agent.sh --model opus " ]
+}
+
+@test "a variable the agent hides from its hooks is read from the terminal's shell" {
+	[ -r /proc/self/environ ] || skip "no /proc here"
+	# herdr-core -> the terminal's shell -> the agent, without the variable -> the hook
+	cp "$(command -v bash)" "${TEST_DIR}/herdr-core"
+	cat >"${TEST_DIR}/hook.sh" <<-EOF
+		source "${ROOT}/lib/proc.sh"
+		[ -z "\${HR_TEST_HIDDEN:-}" ] || exit 1
+		owner=\$(hr_owner_pid) || exit 2
+		root=\$(hr_root_pid "\${owner}") || exit 3
+		[ "\$(hr_parent_of "\${owner}")" = "\${root}" ] || exit 4
+		[ "\$(hr_root_pid "\${root}")" = "\${root}" ] || exit 5
+		hr_environ_of "\${owner}" HR_TEST_HIDDEN && exit 6
+		hr_environ_of "\${root}" HR_TEST_HIDDEN
+	EOF
+	echo "bash '${TEST_DIR}/hook.sh' & wait \$!" >"${TEST_DIR}/agent.sh"
+	echo "env -u HR_TEST_HIDDEN bash '${TEST_DIR}/agent.sh' & wait \$!" >"${TEST_DIR}/shell.sh"
+	HR_TEST_HIDDEN="a=b c" run "${TEST_DIR}/herdr-core" -c "bash '${TEST_DIR}/shell.sh' & wait \$!"
+	[ "${status}" -eq 0 ]
+	[ "${output}" = "a=b c" ]
+}
+
+@test "an agent started by another agent in the terminal is nested" {
+	# herdr-core -> shell -> codex [-> shell -> codex] -> shell -> the hook
+	cp "$(command -v bash)" "${TEST_DIR}/herdr-core"
+	cp "$(command -v bash)" "${TEST_DIR}/codex"
+	cat >"${TEST_DIR}/hook.sh" <<-EOF
+		source "${ROOT}/lib/proc.sh"
+		[ "\$(hr_comm_of "\$(hr_runner_pid)")" = codex ] || exit 1
+		owner=\$(hr_owner_pid) || exit 2
+		hr_is_nested "\${owner}" '(^|/)codex\$' && echo nested || echo top
+	EOF
+	echo "bash '${TEST_DIR}/hook.sh' & wait \$!" >"${TEST_DIR}/runs-hook.sh"
+	echo "'${TEST_DIR}/codex' '${TEST_DIR}/runs-hook.sh' & wait \$!" >"${TEST_DIR}/runs-codex.sh"
+	echo "bash '${TEST_DIR}/runs-codex.sh' & wait \$!" >"${TEST_DIR}/outer.sh"
+	echo "'${TEST_DIR}/codex' '${TEST_DIR}/outer.sh' & wait \$!" >"${TEST_DIR}/shell.sh"
+	run "${TEST_DIR}/herdr-core" -c "bash '${TEST_DIR}/runs-codex.sh' & wait \$!"
+	[ "${output}" = top ]
+	run "${TEST_DIR}/herdr-core" -c "bash '${TEST_DIR}/shell.sh' & wait \$!"
+	[ "${output}" = nested ]
 }
 
 @test "/proc: parent, name and terminal, whatever the process name holds" {

@@ -138,7 +138,7 @@ wait_until() {
 @test "a Cursor prompt starts the watcher once; other agents start none" {
 	start_owner
 	local dir="${TEST_DIR}/herdr-agent-watch.${UID}.${OWNER}"
-	export HR_OWNER_PID=${OWNER}
+	export HR_OWNER_PID=${OWNER} HR_RUNNER_PID=${OWNER}
 	HR_CMDLINE=/x/claude run "${ROOT}/bin/herdr-agent-hook" claude UserPromptSubmit <<<'{"session_id":"s1"}'
 	grep -q '7577;' "${TTY}"
 	[ ! -e "${dir}" ]

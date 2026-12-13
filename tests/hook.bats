@@ -10,7 +10,7 @@ setup() {
 	TTY="${TEST_DIR}/tty"
 	: >"${TTY}"
 	export HC_TERMINAL_ID=t99 OSC7577_TOKEN=test-token
-	export HR_OWNER_PID=4242 HR_TTY="${TTY}"
+	export HR_OWNER_PID=4242 HR_RUNNER_PID=4242 HR_TTY="${TTY}"
 	# No title watcher (tests/watch.bats covers it).
 	export HR_HC="${TEST_DIR}/no-such-hc" TMPDIR="${TEST_DIR}"
 	unset SSH_CONNECTION SSH_CLIENT SSH_TTY CLAUDE_PROJECT_DIR
@@ -69,6 +69,72 @@ teardown() {
 	run "${HOOK}" codex SessionStart <<<'{"session_id":"019a","cwd":"/work/api"}'
 	[ "$(reported_argv)" = "${RUN} codex codex resume --no-daemon --yolo -m gpt-6 019a " ]
 	[ "$(reported_cwd)" = /work/api ]
+}
+
+@test "codex: without the token in its hooks (0.176 on) it comes from the terminal's shell" {
+	local proc="${TEST_DIR}/proc"
+	# herdr-core (10) -> the terminal's shell (20) -> codex (4242)
+	mkdir -p "${proc}/10" "${proc}/20" "${proc}/4242"
+	echo herdr-core >"${proc}/10/comm"
+	echo '20 (bash) S 10 20 20 34823 20 0' >"${proc}/20/stat"
+	echo bash >"${proc}/20/comm"
+	printf 'PATH=/bin\0NOT_OSC7577_TOKEN=x\0OSC7577_TOKEN=shell-token\0' >"${proc}/20/environ"
+	echo '4242 (codex) S 20 4242 20 34823 4242 0' >"${proc}/4242/stat"
+	export HR_PROC="${proc}" HR_CMDLINE=$'/x/bin/codex\n--no-daemon\n--yolo'
+	unset OSC7577_TOKEN
+	run "${HOOK}" codex UserPromptSubmit <<<'{"session_id":"019b","cwd":"/work/api"}'
+	[ "${status}" -eq 0 ]
+	[ -z "${output}" ]
+	[ "$(reported_argv)" = "${RUN} codex codex resume --no-daemon --yolo 019b " ]
+	[ "$(reported_pid)" = 4242 ]
+	# Signed with the shell's token.
+	body=$(sed -e $'s/^\e\\]7577;//' -e 's/:mac=.*//' "${TTY}")
+	mac=$(printf '%s:shell-token' "${body}" | { sha256sum 2>/dev/null || shasum -a 256; })
+	grep -q ":mac=${mac%% *}" "${TTY}"
+}
+
+@test "an agent run by another one of its kind reports nothing (codex exec in Codex)" {
+	local proc="${TEST_DIR}/proc"
+	# fake_proc PID PARENT COMM ARG...
+	fake_proc() {
+		mkdir -p "${proc}/$1"
+		echo "$1 ($3) S $2 $1 $1 34823 $1 0" >"${proc}/$1/stat"
+		echo "$3" >"${proc}/$1/comm"
+		printf '%s\0' "${@:4}" >"${proc}/$1/cmdline"
+	}
+	export HR_PROC="${proc}"
+	fake_proc 4242 20 codex /x/bin/codex --no-daemon --yolo
+	fake_proc 50 4242 bash bash -c "codex exec review"
+	fake_proc 60 50 codex /x/bin/codex exec review
+	HR_RUNNER_PID=60 run "${HOOK}" codex UserPromptSubmit <<<'{"session_id":"inner"}'
+	[ "${status}" -eq 0 ]
+	[ ! -s "${TTY}" ]
+	# Started by the outer agent without a shell in between.
+	fake_proc 60 4242 codex codex exec review
+	HR_RUNNER_PID=60 run "${HOOK}" codex UserPromptSubmit <<<'{"session_id":"inner"}'
+	[ ! -s "${TTY}" ]
+	run "${HOOK}" codex UserPromptSubmit <<<'{"session_id":"outer"}'
+	[ "$(reported_argv)" = "${RUN} codex codex resume --no-daemon --yolo outer " ]
+	# claude -p in Claude.
+	: >"${TTY}"
+	fake_proc 4242 20 claude claude --model opus
+	fake_proc 60 50 claude /x/.local/share/claude/versions/2.1.0 -p review
+	HR_RUNNER_PID=60 run "${HOOK}" claude UserPromptSubmit <<<'{"session_id":"inner"}'
+	[ ! -s "${TTY}" ]
+	# The npm launcher on an older Node stays the parent of the real Codex.
+	fake_proc 4242 20 node node /x/bin/codex --yolo
+	fake_proc 60 4242 codex /x/vendor/bin/codex --yolo
+	HR_RUNNER_PID=60 run "${HOOK}" codex UserPromptSubmit <<<'{"session_id":"s-9"}'
+	[ "$(reported_argv)" = "${RUN} codex codex resume --no-daemon --yolo s-9 " ]
+}
+
+@test "codex: no token anywhere, no report and no output" {
+	unset OSC7577_TOKEN
+	export HR_PROC="${TEST_DIR}/no-proc" HR_CMDLINE=$'/x/bin/codex\n--yolo'
+	run "${HOOK}" codex UserPromptSubmit <<<'{"session_id":"019b","cwd":"/work/api"}'
+	[ "${status}" -eq 0 ]
+	[ -z "${output}" ]
+	[ ! -s "${TTY}" ]
 }
 
 @test "cursor: reports status and the resume command" {

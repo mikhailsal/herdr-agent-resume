@@ -45,6 +45,10 @@ prompt, so herdr learns of the new chat from its first prompt; a chat with no
 prompt yet has nothing to lose. The Antigravity row follows from its hooks
 and was not tried live.
 
+An agent that another one of its kind runs in the same terminal, such as
+`codex exec` started by Codex or `claude -p` by Claude Code, reports nothing:
+herdr brings back the session you see.
+
 A Codex attached to a running app-server daemon reports nothing to herdr: its
 hooks run in the daemon, outside the herdr terminal. Start it with
 `--no-daemon` when a daemon runs.
@@ -92,6 +96,16 @@ keeps that flag. A conversation that is still open in the shared server has to
 be closed there first: Codex shows "This conversation is open in another app"
 and takes it over when you press `r`.
 
+## Codex 0.176 and later
+
+Codex now speaks the resume protocol itself, but says nothing when it is started
+with `--yolo`, `--sandbox`, `--add-dir`, `-c` and other flags that its plain
+`codex resume <id>` would lose. It also hides herdr's token
+(`OSC7577_TOKEN`) from its hooks, and a report without the token does not count.
+The hook then reads the token from the terminal's shell, which herdr started
+with it, so Codex comes back with its flags as before. That needs `/proc`: on
+macOS only what Codex reports itself is left.
+
 ## Antigravity and the locked keyring
 
 agy keeps its login in the desktop keyring, which stays locked when nobody has
@@ -115,6 +129,9 @@ CLI 2026.12.04 and Antigravity CLI 1.5.25:
 - **Crashes.** In a separate herdr-core, killed the way herdr-core's own tests
   do it, Claude Code, Codex and Cursor came back twice in a row with no prompt
   in between, and Antigravity came back once.
+- **Codex 0.177.3** with `--yolo`, in a separate herdr-core killed the same way:
+  came back twice in a row with no prompt in between, and a `codex exec` it ran
+  did not take its place.
 
 ## macOS
 
@@ -127,9 +144,12 @@ But nobody has tried them with herdr on a real Mac yet. If you do, please open
 an issue and say how it went, whether it worked or not. Pull requests are very
 welcome.
 
-One difference is known: macOS has no `/proc`, so the hooks read the agent's
-launch flags from `ps`, which joins the arguments with spaces. A flag value
-that contains a space is kept as separate words.
+Two differences are known, both because macOS has no `/proc`:
+
+- The hooks read the agent's launch flags from `ps`, which joins the arguments
+  with spaces. A flag value that contains a space is kept as separate words.
+- Codex 0.176 and later started with `--yolo` or similar flags is not brought
+  back (see [above](#codex-0176-and-later)).
 
 ## Known limits
 

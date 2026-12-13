@@ -19,7 +19,7 @@ teardown() {
 }
 
 @test "mac matches the published clear report" {
-	run hr_mac "pid=74877:time=1795543200:clear=1"
+	run hr_mac "pid=74877:time=1795543200:clear=1" "${OSC7577_TOKEN}"
 	[ "${output}" = c30603369f98fef581a4098be889175b0c74f0641e49f8b25f4326cb38f97c93 ]
 }
 
@@ -27,7 +27,7 @@ teardown() {
 	command -v shasum >/dev/null || skip "no shasum here"
 	mkdir "${TEST_DIR}/bin"
 	ln -s "$(command -v shasum)" "${TEST_DIR}/bin/shasum"
-	PATH="${TEST_DIR}/bin" run hr_mac "pid=74877:time=1795543200:clear=1"
+	PATH="${TEST_DIR}/bin" run hr_mac "pid=74877:time=1795543200:clear=1" "${OSC7577_TOKEN}"
 	[ "${output}" = c30603369f98fef581a4098be889175b0c74f0641e49f8b25f4326cb38f97c93 ]
 }
 
@@ -40,13 +40,13 @@ teardown() {
 @test "body and mac match the published nvim report" {
 	body=$(hr_resume_body 74877 1795543200 "" nvim -S /home/user/.local/state/nvim/sessions/8f2c1d.vim)
 	[ "${body}" = "pid=74877:time=1795543200:argv=bnZpbQ==,LVM=,L2hvbWUvdXNlci8ubG9jYWwvc3RhdGUvbnZpbS9zZXNzaW9ucy84ZjJjMWQudmlt" ]
-	[ "$(hr_mac "${body}")" = 9dbb99bfb856749a87563839d7ce9062818d78cf25909db93f309e0cd3b1909b ]
+	[ "$(hr_mac "${body}" "${OSC7577_TOKEN}")" = 9dbb99bfb856749a87563839d7ce9062818d78cf25909db93f309e0cd3b1909b ]
 }
 
 @test "body and mac match the published report with a cwd" {
 	body=$(hr_resume_body 74877 1795543200 /home/user/src/project lazygit)
 	[ "${body}" = "pid=74877:time=1795543200:argv=bGF6eWdpdA==:cwd=L2hvbWUvdXNlci9zcmMvcHJvamVjdA==" ]
-	[ "$(hr_mac "${body}")" = 35cb909805c380336efd3689a125acc774a9dec8422a1d21492ebec06ca758e1 ]
+	[ "$(hr_mac "${body}" "${OSC7577_TOKEN}")" = 35cb909805c380336efd3689a125acc774a9dec8422a1d21492ebec06ca758e1 ]
 }
 
 @test "the report is one OSC 7577 sequence ending in ST" {
@@ -60,7 +60,8 @@ teardown() {
 @test "no report without a token" {
 	tty="${TEST_DIR}/tty"
 	: >"${tty}"
-	OSC7577_TOKEN="" HR_OWNER_PID=4242 HR_TTY="${tty}" hr_report_resume /tmp claude
+	# An empty /proc: these tests may run in a herdr terminal with a real token.
+	HR_PROC="${TEST_DIR}" OSC7577_TOKEN="" HR_OWNER_PID=4242 HR_TTY="${tty}" hr_report_resume /tmp claude
 	[ ! -s "${tty}" ]
 }
 

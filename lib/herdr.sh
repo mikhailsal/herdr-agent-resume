@@ -36,10 +36,25 @@ hr_sha256() {
 	fi
 }
 
-# sha256(body ":" token), hex. Authenticates a report to herdr-core.
+# hr_token OWNER_PID: the token herdr-core gave this terminal for its reports.
+# Codex 0.176 and later keep it to themselves: they report their own resume
+# command, though not with --yolo and some other flags, and start their hooks
+# without the token. The terminal's shell was started with it, so it is there.
+hr_token() {
+	local root
+	if [[ -n "${OSC7577_TOKEN:-}" ]]; then
+		echo "${OSC7577_TOKEN}"
+		return 0
+	fi
+	root=$(hr_root_pid "$1") || return 1
+	hr_environ_of "${root}" OSC7577_TOKEN
+}
+
+# hr_mac BODY TOKEN: sha256(body ":" token), hex. Authenticates a report to
+# herdr-core.
 hr_mac() {
 	local sum
-	sum=$(printf '%s:%s' "$1" "${OSC7577_TOKEN:?}" | hr_sha256)
+	sum=$(printf '%s:%s' "$1" "$2" | hr_sha256)
 	echo "${sum%% *}"
 }
 
@@ -69,14 +84,18 @@ hr_send() {
 
 # hr_report_resume CWD ARG... tells herdr how to resume this agent.
 hr_report_resume() {
-	local cwd=$1 owner tty body
+	local cwd=$1 owner tty token body
 	shift
-	[[ -n "${OSC7577_TOKEN:-}" && $# -gt 0 ]] || return 0
+	[[ $# -gt 0 ]] || return 0
 	owner=$(hr_owner_pid) || return 0
 	tty=$(hr_tty_of "${owner}") || return 0
+	if ! token=$(hr_token "${owner}") || [[ -z "${token}" ]]; then
+		hr_log "no resume report: no token for owner=${owner}"
+		return 0
+	fi
 	body=$(hr_resume_body "${owner}" "$(date +%s)" "${cwd}" "$@")
 	hr_log "resume owner=${owner} tty=${tty} argv=$* cwd=${cwd}"
-	hr_send "${tty}" "${HR_ESC}]7577;${body}:mac=$(hr_mac "${body}")${HR_ST}"
+	hr_send "${tty}" "${HR_ESC}]7577;${body}:mac=$(hr_mac "${body}" "${token}")${HR_ST}"
 }
 
 # hr_report_status STATE APP [KIND] sets the agent's status in herdr. KIND

@@ -7,6 +7,9 @@
 # Hooks run in the process that runs the session. A Codex attached to the shared
 # background server (the app-server daemon) runs them there, outside herdr, so
 # only a Codex started with --no-daemon reports; its resume keeps --no-daemon.
+# From 0.176 on Codex reports its resume command itself, but not when started
+# with --yolo, --sandbox, -c or other flags that a plain resume would lose. It
+# also hides herdr's token from its hooks; see hr_token in lib/herdr.sh.
 
 HR_APP=codex
 HR_FLAG_SPEC="--yolo:0 --dangerously-bypass-approvals-and-sandbox:0 --full-auto:0
@@ -16,6 +19,7 @@ HR_FLAG_SPEC="--yolo:0 --dangerously-bypass-approvals-and-sandbox:0 --full-auto:
 HR_FLAG_SPEC=${HR_FLAG_SPEC//$'\n'/ }
 HR_RESUME_EVENTS="SessionStart UserPromptSubmit"
 HR_PROCESS='[ /]codex(\.js)?( |$)'
+HR_PROGRAM='(^|/)codex$'
 
 agent_session_id() {
 	jq -r '.session_id // empty' 2>/dev/null

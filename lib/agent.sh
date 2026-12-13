@@ -5,6 +5,8 @@
 #   HR_FLAG_SPEC      launch flags to keep on resume (see hr_keep_flags)
 #   HR_RESUME_EVENTS  events that carry a session id worth reporting
 #   HR_PROCESS        regex the agent process's command line must match
+#   HR_PROGRAM        regex for the agent's program (argv[0]), if an agent run
+#                     by another one of its kind must not report (hr_is_nested)
 #   agent_session_id  JSON on stdin -> session id
 #   agent_cwd         JSON on stdin -> directory to resume in
 #   agent_argv ID EVENT INPUT  fills RESUME with the resume command
@@ -24,6 +26,7 @@ source "${HR_ROOT:?}/lib/herdr.sh"
 source "${HR_ROOT}/lib/watch.sh"
 
 HR_STATUS=${HR_STATUS:-0}
+HR_PROGRAM=""
 
 hr_json() {
 	jq -r "$1" 2>/dev/null <<<"$2"
@@ -83,6 +86,12 @@ hr_handle() {
 	HR_OWNER_PID=${owner}
 	if ! hr_owner_is_agent; then
 		hr_log "skip ${HR_APP:-?} ${event}: not run by ${HR_APP:-?}"
+		return 0
+	fi
+	# "codex exec" run by Codex has its own session; the terminal's is the one
+	# the user sees.
+	if [[ -n "${HR_PROGRAM}" ]] && hr_is_nested "${owner}" "${HR_PROGRAM}"; then
+		hr_log "skip ${HR_APP:-?} ${event}: run by a nested ${HR_APP:-?}"
 		return 0
 	fi
 	hr_log "event ${HR_APP:-?} ${event}"
