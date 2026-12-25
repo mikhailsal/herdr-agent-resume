@@ -19,6 +19,8 @@ status (OSC 7501) to herdr-core. Bash only; jq is the one dependency.
   `proc.bats` finds an agent in a real process tree and in macOS `ps` output;
   `watch.bats` runs the title watcher against a fake `hc events` stream;
   `tests/helpers.bash` decodes what a test wrote to its fake terminal
+- `docs/investigations/` - write-ups of past incidents: symptom, cause, how it
+  was reproduced and how to check it next time
 
 ## Rules
 

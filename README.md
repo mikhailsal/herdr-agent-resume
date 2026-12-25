@@ -176,6 +176,12 @@ Two differences are known, both because macOS has no `/proc`:
   so the blocked status comes from its terminal title instead (see
   [How it works](#how-it-works)). If Cursor stops putting its state in the
   title, or the title is turned off, herdr shows such a wait as working.
+- Claude Code reports its status to herdr itself, and only if herdr answers
+  its question at startup within a few seconds. On a heavily loaded machine
+  the answer can come too late; that Claude then shows as `bash` in herdr's
+  list for the whole session, though it still comes back after a reboot.
+  Start it again with `claude --resume <session id>`
+  ([investigation](docs/investigations/2026-12-25-claude-missing-from-herdr-list.md)).
 
 ## How it works
 
