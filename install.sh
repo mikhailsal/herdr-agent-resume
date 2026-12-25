@@ -14,9 +14,9 @@ BEGIN="# >>> herdr-agent-resume >>>"
 END="# <<< herdr-agent-resume <<<"
 
 # Our entries are recognized by the hook's file name; herdr-7501.sh is the
-# Cursor status hook this project replaces.
+# Cursor status hook this project replaces. Freehand also takes bare strings.
 # shellcheck disable=SC2016
-OURS='def ours: (.command // "") | test("herdr-agent-hook|herdr-7501\\.sh");'
+OURS='def ours: (if type == "string" then . else .command // "" end) | test("herdr-agent-hook|herdr-7501\\.sh");'
 
 usage() {
 	sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'
@@ -90,6 +90,23 @@ agy_hooks() {
 				PreInvocation: [{type: "command", command: "\($hook) agy PreInvocation"}]
 			}
 		  else . end' \
+		--arg mode "${MODE}" --arg hook "${HOOK}"
+}
+
+# Freehand: {"hooks": {"event": "command" | {"command": "..."} | [either, ...]}}
+freehand_hooks() {
+	local file=$1
+	# shellcheck disable=SC2016
+	edit_json "${file}" '
+		def list: if type == "array" then . else [.] end;
+		.hooks = ((.hooks // {}) | with_entries(
+			if (.value | list | any(ours)) then .value |= (list | map(select(ours | not))) else . end
+		) | with_entries(select(.value != [])))
+		| if $mode == "install" then
+			reduce ("on_session_start", "post_turn") as $e (.;
+				.hooks[$e] = ((.hooks[$e] // [] | list) + ["\($hook) freehand \($e)"]))
+		  else . end
+		| if .hooks == {} then del(.hooks) else . end' \
 		--arg mode "${MODE}" --arg hook "${HOOK}"
 }
 
@@ -203,6 +220,10 @@ main() {
 		# shellcheck disable=SC2016
 		RC_LINES+=('# agy keeps its login in a file, not the desktop keyring, when it sees SSH.'
 			'agy() { SSH_CONNECTION="${SSH_CONNECTION:-herdr}" command agy "$@"; }')
+	fi
+	if [[ -d "${HOME}/.freehand" ]]; then
+		freehand_hooks "${HOME}/.freehand/config.json"
+		say "Freehand: ${MODE} done (~/.freehand/config.json)"
 	fi
 	local rc shown=""
 	while IFS= read -r rc; do

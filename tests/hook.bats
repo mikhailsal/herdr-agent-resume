@@ -190,3 +190,39 @@ teardown() {
 	run "${HOOK}" claude SessionStart <<<'{"session_id":"s-2","cwd":"/w"}'
 	[ "$(reported_argv)" = "${RUN} claude claude --resume s-2 " ]
 }
+
+@test "freehand: reports the session on screen, without launch flags" {
+	export HR_CMDLINE=$'/x/freehand-ai/bin/python\n/x/bin/freehand\n--model\nm-1\nfix the test'
+	run "${HOOK}" freehand on_session_start <<<'{"event":"on_session_start","session":"20261213-072909-8e8026","cwd":"/work/x"}'
+	[ "${status}" -eq 0 ]
+	[ -z "${output}" ]
+	[ "$(reported_argv)" = "${RUN} freehand freehand --resume 20261213-072909-8e8026 " ]
+	[ "$(reported_cwd)" = /work/x ]
+	: >"${TTY}"
+	run "${HOOK}" freehand post_turn <<<'{"event":"post_turn","session":"s-2","cwd":"/work/x","status":"replied"}'
+	[ "$(reported_argv)" = "${RUN} freehand freehand --resume s-2 " ]
+	# Its other hooks are not ours.
+	: >"${TTY}"
+	run "${HOOK}" freehand pre_bash <<<'{"event":"pre_bash","session":"s-2","cwd":"/work/x"}'
+	[ "${status}" -eq 0 ]
+	[ ! -s "${TTY}" ]
+}
+
+@test "freehand: -p and web sessions are not on screen and report nothing" {
+	for args in $'-p\nreview' $'--print=review' $'--json\n-p\n-' $'web\n--no-open'; do
+		HR_CMDLINE=$'/x/python\n/x/bin/freehand\n'"${args}" \
+			run "${HOOK}" freehand on_session_start <<<'{"session":"s-3","cwd":"/work/x"}'
+		[ "${status}" -eq 0 ]
+		[ ! -s "${TTY}" ]
+	done
+	# freehand -p run by the Freehand on screen.
+	local proc="${TEST_DIR}/proc"
+	mkdir -p "${proc}/4242" "${proc}/60"
+	printf '%s\0' /x/python /x/bin/freehand >"${proc}/4242/cmdline"
+	printf '%s\0' /x/python /x/bin/freehand -p review >"${proc}/60/cmdline"
+	export HR_PROC="${proc}"
+	HR_RUNNER_PID=60 run "${HOOK}" freehand on_session_start <<<'{"session":"inner","cwd":"/work/x"}'
+	[ ! -s "${TTY}" ]
+	run "${HOOK}" freehand on_session_start <<<'{"session":"outer","cwd":"/work/x"}'
+	[ "$(reported_argv)" = "${RUN} freehand freehand --resume outer " ]
+}

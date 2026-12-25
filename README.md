@@ -5,10 +5,11 @@ Hooks that make coding agents come back by themselves in
 
 herdr-core (`hc`) keeps terminals across restarts, and since 0.1.23 it restarts
 the program in a kept terminal if the program told it how, through the OSC 7577
-resume protocol. Claude Code, Codex, Cursor CLI and Antigravity CLI do not
-speak that protocol yet, so after a reboot every agent terminal comes back as
-a bare shell. These hooks tell herdr the exact resume command for the running
-conversation, for example `claude --resume <session-id>`.
+resume protocol. Claude Code, Cursor CLI, Antigravity CLI and Freehand do not
+speak that protocol yet, and Codex does only when started without flags such as
+`--yolo` ([more](#codex-0176-and-later)), so after a reboot their terminals come
+back as a bare shell. These hooks tell herdr the exact resume command for the
+running conversation, for example `claude --resume <session-id>`.
 
 | Agent | Hooks file | Resume command herdr gets |
 |---|---|---|
@@ -16,6 +17,7 @@ conversation, for example `claude --resume <session-id>`.
 | Codex CLI | `~/.codex/hooks.json` | `codex resume --no-daemon [flags] <id>` |
 | Cursor CLI | `~/.cursor/hooks.json` | `cursor-agent [flags] --resume=<id>` |
 | Antigravity CLI | `~/.gemini/config/hooks.json` | `agy [flags] --conversation <id>` |
+| [Freehand](https://github.com/microsoft/FreeHand) | `~/.freehand/config.json` | `freehand --resume <id>` |
 
 herdr gets each command behind `bin/herdr-agent-run <agent>`. When herdr
 resumes an agent, that wrapper reports the command again at once and then
@@ -26,10 +28,11 @@ into this clone, so keep the clone where it is.
 
 The launch flags that matter are kept (`--dangerously-skip-permissions`,
 `--yolo`, `--model ...` and so on); prompts and old session ids are dropped.
-The report is sent when a session starts and again on every prompt, so it
-follows new chats and resumed sessions. A new Claude Code session is not
-saved until its first prompt, so until then herdr gets plain `claude [flags]`
-and brings back a new session.
+Freehand needs none: a session keeps its own model, effort and permissions. The
+report is sent when a session starts and again on every prompt (in Freehand
+after every turn), so it follows new chats and resumed sessions. A new Claude
+Code session is not saved until its first prompt, so until then herdr gets
+plain `claude [flags]` and brings back a new session.
 
 A new chat inside a running agent is picked up as follows:
 
@@ -39,6 +42,7 @@ A new chat inside a running agent is picked up as follows:
 | Codex | `/new` | the previous chat | the new chat |
 | Cursor CLI | `/clear` | the previous chat | the new chat |
 | Antigravity CLI | | the previous chat | the new chat |
+| Freehand | `/new`, `/fork` | the new session | the new session |
 
 Codex and Cursor run no hook when a new chat starts, and agy none before a
 prompt, so herdr learns of the new chat from its first prompt; a chat with no
@@ -47,15 +51,17 @@ and was not tried live.
 
 An agent that another one of its kind runs in the same terminal, such as
 `codex exec` started by Codex or `claude -p` by Claude Code, reports nothing:
-herdr brings back the session you see.
+herdr brings back the session you see. `freehand -p` and `freehand web` never
+report.
 
 A Codex attached to a running app-server daemon reports nothing to herdr: its
 hooks run in the daemon, outside the herdr terminal. Start it with
 `--no-daemon` when a daemon runs.
 
 Cursor CLI also gets its status shown in herdr (working, done, idle, error,
-and blocked while it asks a question or waits for an approval): unlike the
-other three, it does not report it on its own. When it continues a
+and blocked while it asks a question or waits for an approval): unlike Claude
+Code, Codex and agy, it does not report it on its own. Neither does Freehand,
+for which these hooks only add the resume command. When Cursor continues a
 chat (`--resume`, `ls`, `resume`) it runs no hook until the first prompt, and
 herdr cannot tell it is an agent from its process name. So the installer adds
 `cursor-agent` and `agent` functions for herdr terminals that start it through
@@ -74,10 +80,11 @@ cd herdr-agent-resume
 
 The installer only touches the agents that are installed, adds each hook once
 (running it again changes nothing), and backs up every file it changes as
-`<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards. The
-shell functions it adds to `~/.bashrc`, and to `~/.zshrc` if you use zsh (for
-Codex, Cursor and agy, only inside herdr terminals), take effect in new
-terminals, or after `exec bash` (`exec zsh`).
+`<file>.bak-herdr-agent-resume-<time>`. Restart running agents afterwards (a
+running Freehand picks the hooks up by itself). The shell functions it adds to
+`~/.bashrc`, and to `~/.zshrc` if you use zsh (for Codex, Cursor and agy, only
+inside herdr terminals), take effect in new terminals, or after `exec bash`
+(`exec zsh`).
 
 Codex asks once to trust new hooks: choose "Trust all and continue".
 Codex runs its hooks only once a session has a prompt, so a fresh or resumed
@@ -132,6 +139,10 @@ CLI 2026.12.04 and Antigravity CLI 1.5.25:
 - **Codex 0.177.3** with `--yolo`, in a separate herdr-core killed the same way:
   came back twice in a row with no prompt in between, and a `codex exec` it ran
   did not take its place.
+- **Freehand 0.1.3**, in a separate herdr-core killed the same way: came back
+  with its conversation and model three times in a row with no prompt in
+  between, and also before its first prompt. It followed `/new` and
+  `/fork`, and a `freehand -p` run inside it did not take its place.
 
 ## macOS
 
@@ -158,6 +169,8 @@ Two differences are known, both because macOS has no `/proc`:
   shutting down at that moment comes back as a plain shell
   ([herdr-core#550](https://github.com/herdrdev/herdr-core/issues/550)).
   A reboot is not affected: by then every agent has exited.
+- An agent that is lost again within 10 seconds of being brought back comes back
+  as a plain shell the next time: herdr-core's guard against restart loops.
 - Cursor CLI runs no hook while it asks a question or waits for an approval
   ([a known Cursor bug](https://forum.cursor.com/t/cursor-cli-askquestion-tool-skips-pretooluse-and-posttooluse-hooks/161836)),
   so the blocked status comes from its terminal title instead (see

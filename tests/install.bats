@@ -16,6 +16,10 @@ setup() {
 		{"version": 1, "hooks": {"stop": [{"command": "/old/herdr-7501.sh stop"}, {"command": "keep-me"}]}}
 	EOF
 	echo '{"lint": {"PostToolUse": []}}' >"${HOME}/.gemini/config/hooks.json"
+	mkdir "${HOME}/.freehand"
+	cat >"${HOME}/.freehand/config.json" <<-'EOF'
+		{"model": "m", "hooks": {"pre_bash": "check", "on_session_start": {"command": "log", "timeout_s": 5}, "post_turn": ["notify"]}}
+	EOF
 	echo 'alias ll="ls -l"' >"${HOME}/.bashrc"
 	for f in .claude/settings.json .codex/hooks.json .bashrc; do
 		cp "${HOME}/${f}" "${HOME}/${f}.orig"
@@ -52,6 +56,25 @@ count_ours() {
 	run grep -c herdr-7501 "${HOME}/.cursor/hooks.json"
 	[ "${output}" = 0 ]
 	jq -e '.hooks.stop | map(.command) | index("keep-me")' "${HOME}/.cursor/hooks.json" >/dev/null
+}
+
+@test "freehand: hooks of every form are kept, ours come after them" {
+	"${INSTALL}" >/dev/null
+	"${INSTALL}" >/dev/null
+	local config="${HOME}/.freehand/config.json"
+	[ "$(count_ours "${config}")" = 2 ]
+	[ "$(jq -c '[.model, .hooks.pre_bash, .hooks.on_session_start[0], .hooks.post_turn[0]]' "${config}")" \
+		= '["m","check",{"command":"log","timeout_s":5},"notify"]' ]
+	[[ "$(jq -r '.hooks.on_session_start[1]' "${config}")" == */bin/herdr-agent-hook\ freehand\ on_session_start ]]
+	"${INSTALL}" --uninstall >/dev/null
+	[ "$(jq -c .hooks "${config}")" \
+		= '{"pre_bash":"check","on_session_start":[{"command":"log","timeout_s":5}],"post_turn":["notify"]}' ]
+	# A config without hooks gets them, and has none again afterwards.
+	echo '{"model": "m"}' >"${config}"
+	"${INSTALL}" >/dev/null
+	[ "$(count_ours "${config}")" = 2 ]
+	"${INSTALL}" --uninstall >/dev/null
+	[ "$(jq -c . "${config}")" = '{"model":"m"}' ]
 }
 
 @test "install backs up the files it changes" {

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # What every agent hook does. The caller sets HR_AGENT (claude, codex, cursor,
-# agy) and sources agents/<name>.sh, which supplies:
+# agy, freehand) and sources agents/<name>.sh, which supplies:
 #   HR_APP            the agent's name in herdr's status (only if HR_STATUS=1)
 #   HR_FLAG_SPEC      launch flags to keep on resume (see hr_keep_flags)
 #   HR_RESUME_EVENTS  events that carry a session id worth reporting
